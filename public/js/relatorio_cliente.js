@@ -17,9 +17,26 @@ $(document).ready(function () {
         });
     }
 
-    $("#pesquisaForm").on('submit', function (e) {
+    function coletarFiltrosSerializados() {
+        return $('#pesquisaForm').find(':input').filter(function () {
+            const campo = $(this);
+            if (campo.is(':checkbox, :radio')) {
+                return campo.is(':checked');
+            }
+            const name = campo.attr('name');
+            return !!name && (campo.val() || '').trim() !== '';
+        }).serialize();
+    }
+
+    $('#pesquisaForm').on('submit', function (e) {
         e.preventDefault();
-        var formData = $(this).serialize();
+
+        if (window.FormValidator && !FormValidator.validate('#pesquisaForm')) {
+            Alerta.warning('Preencha todos os campos obrigatórios.', 'Atenção');
+            return;
+        }
+
+        const formData = coletarFiltrosSerializados();
         atualizarUrl(formData);
         carregarClientes(formData);
     });
@@ -30,11 +47,15 @@ $(document).ready(function () {
         if (di && di._flatpickr) di._flatpickr.clear();
         const df = document.getElementById('dataFim');
         if (df && df._flatpickr) df._flatpickr.clear();
-        
+
+        if (window.FormValidator) {
+            FormValidator.clear('#pesquisaForm');
+        }
+
         history.pushState(null, '', window.location.pathname);
         MiniDataTable.destroy('#clienteTable');
         $('#clienteTable tbody').empty();
-        $("#btnCSV").hide();
+        $('#btnCSV').hide();
     });
 
     restauraUrl();
@@ -45,29 +66,32 @@ function atualizarUrl(formData) {
         const url = window.location.pathname + '?' + formData;
         window.history.pushState(null, '', url);
     }
+    $('#linkDownloadCsv').attr('href', '../public/relatorio_cliente/ajax.php?action=csv&' + formData);
 }
 
 function renderizarTabela(data) {
     MiniDataTable.destroy('#clienteTable');
     $('#clienteTable tbody').empty();
 
-    if (Array.isArray(data)) {
-        $("#btnCSV").show();
+    if (Array.isArray(data) && data.length > 0) {
+        $('#btnCSV').show();
         data.forEach(function (cliente) {
             $('#clienteTable tbody').append(`
                 <tr>
                     <td>${cliente.nome || ''}</td>
-                    <td class='text-center'>${cliente.cpf || ''}</td>
-                    <td class='text-center'>${cliente.cep || ''}</td>
+                    <td class="text-center">${cliente.cpf || ''}</td>
+                    <td class="text-center">${cliente.cep || ''}</td>
                     <td>${cliente.endereco || ''}</td>
                     <td>${cliente.bairro || ''}</td>
                     <td>${cliente.cidade || ''}</td>
-                    <td class='text-center'>${cliente.estado || ''}</td>
-                    <td class='text-center'>${cliente.data_cadastro || ''}</td>
-                    <td class='text-center'>${cliente.oss || ''}</td>
+                    <td class="text-center">${cliente.estado || ''}</td>
+                    <td class="text-center">${cliente.data_cadastro || ''}</td>
+                    <td class="text-center">${cliente.oss || ''}</td>
                 </tr>
             `);
         });
+    } else {
+        $('#btnCSV').hide();
     }
 
     new MiniDataTable('#clienteTable');
@@ -75,22 +99,19 @@ function renderizarTabela(data) {
 
 function carregarClientes(formData) {
     MiniDataTable.destroy('#clienteTable');
-    $.ajax({
-        url: '../public/relatorio_cliente/pesquisar.php',
-        method: 'POST',
-        data: formData,
-        dataType: 'json',
-        success: function (data) {
-            if (data.status === 'alert') {
-                Alerta.warning(data.message, 'Atenção');
+    AppAjax.post('../public/relatorio_cliente/ajax.php', 'pesquisar', formData, { formSelector: '#pesquisaForm' })
+        .done(function (res) {
+            if (!res || !res.success) {
+                Alerta.warning((res && res.message) || 'Nenhum cliente encontrado.', 'Atenção');
+                renderizarTabela([]);
                 return;
             }
-            renderizarTabela(data);
-        },
-        error: function () {
+            const lista = Array.isArray(res.data) ? res.data : [];
+            renderizarTabela(lista);
+        })
+        .fail(function () {
             Alerta.error('Erro ao consultar os dados.');
-        }
-    });
+        });
 }
 
 function restauraUrl() {
@@ -98,32 +119,34 @@ function restauraUrl() {
     if (!params.toString()) return;
 
     const dataInicio = params.get('dataInicio') || '';
-    const dataFim = params.get('dataFim') || '';
-    const cpf = params.get('cpf') || '';
-    const nome = params.get('nome') || '';
-    const clienteOs = params.get('cliente_os');
+    const dataFim    = params.get('dataFim') || '';
+    const cpf        = params.get('cpf') || '';
+    const nome       = params.get('nome') || '';
+    const clienteOs  = params.get('cliente_os');
 
     const di = document.getElementById('dataInicio');
     if (di && di._flatpickr && dataInicio) {
         di._flatpickr.setDate(dataInicio, true);
     } else {
-        $("#dataInicio").val(dataInicio);
+        $('#dataInicio').val(dataInicio);
     }
 
     const df = document.getElementById('dataFim');
     if (df && df._flatpickr && dataFim) {
         df._flatpickr.setDate(dataFim, true);
     } else {
-        $("#dataFim").val(dataFim);
+        $('#dataFim').val(dataFim);
     }
 
-    $("#cpf").val(cpf);
-    $("#nome").val(nome);
+    $('#cpf').val(cpf);
+    $('#nome').val(nome);
     if (clienteOs === 'on' || clienteOs === '1' || clienteOs === 'true') {
-        $("#cliente_os").prop('checked', true);
+        $('#cliente_os').prop('checked', true);
     }
 
     if (dataInicio && dataFim) {
+        const qs = params.toString();
+        $('#linkDownloadCsv').attr('href', '../public/relatorio_cliente/ajax.php?action=csv&' + qs);
         carregarClientes($('#pesquisaForm').serialize());
     }
 }

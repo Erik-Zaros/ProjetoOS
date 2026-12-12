@@ -1,9 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controller;
 
-use App\Model\Cliente;
-use App\Repository\ClienteRepository;
 use App\Service\ClienteService;
 use App\Service\Export\CsvExporter;
 use App\Service\Export\ClienteCsvExportService;
@@ -13,38 +13,32 @@ class ClienteController
 {
     public static function cadastrar(array $dados): array
     {
-        $service = new ClienteService();
-        return $service->cadastrar($dados);
+        return (new ClienteService())->cadastrar($dados);
     }
 
     public static function editar(array $dados): array
     {
-        $service = new ClienteService();
-        return $service->atualizar($dados);
+        return (new ClienteService())->atualizar($dados);
     }
 
-    public static function buscar(string $cpf): ?array
+    public static function buscar(string $cpf): array
     {
-        $service = new ClienteService();
-        return $service->buscarPorCpf($cpf);
+        return (new ClienteService())->buscarPorCpf($cpf);
     }
 
     public static function listar(): array
     {
-        $service = new ClienteService();
-        return $service->listarTodos();
+        return (new ClienteService())->listarTodos();
     }
 
-    public static function autocomplete($termo)
+    public static function autocomplete(string $termo): array
     {
-        $service = new ClienteService();
-        return $service->autocompleteClientes($termo);
+        return (new ClienteService())->autocompleteClientes($termo);
     }
 
     public static function relatorio(array $filtros): array
     {
-        $service = new ClienteService();
-        return $service->relatorio($filtros, false);
+        return (new ClienteService())->relatorio($filtros, false);
     }
 
     public static function exportarCsv(array $filtros, int $posto): void

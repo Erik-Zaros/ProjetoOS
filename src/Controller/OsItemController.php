@@ -4,28 +4,32 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Model\OsItem;
-use App\Repository\OsItemRepository;
+use App\Service\OsItemService;
 
 class OsItemController
 {
-    public static function listar($os)
+    public static function listar(int $os): array
     {
-        return OsItemRepository::listarPorOs($os);
+        return (new OsItemService())->listarPorOs($os);
     }
 
-    public static function listarListaBasica($produto)
+    public static function listarListaBasica(int $produto): array
     {
-        return OsItemRepository::listarListaBasica($produto);
+        return (new OsItemService())->listarListaBasica($produto);
     }
 
-    public static function remover($os_item, $os, $posto)
+    public static function remover(int $os_item, int $os): array
     {
-        return OsItem::remover($os_item, $os, $posto);
+        return (new OsItemService())->remover($os_item, $os);
     }
 
-    public static function buscarPecas($termo, $produto)
+    public static function buscarPecas(string $termo, int $produto): array
     {
-        return OsItemRepository::buscarPecas($termo, $produto);
+        return (new OsItemService())->buscarPecas($termo, $produto);
+    }
+
+    public static function lupaPecas(int $produto, string $tipo = 'descricao', string $termo = ''): array
+    {
+        return (new OsItemService())->buscarLupaPecas($produto, $tipo, $termo);
     }
 }

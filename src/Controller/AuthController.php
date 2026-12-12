@@ -1,55 +1,114 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controller;
 
+use App\Auth\ControleAcesso;
 use App\Core\Db;
+use App\Repository\IpAcessoRepository;
+use App\Response\Response;
+use App\Sanitizer\Sanitizer;
+use App\Service\PermissaoCacheService;
 
 class AuthController
 {
-    public static function login($login, $senha)
+    public static function login(array $dados): array
     {
-        if (empty($login) || empty($senha)) {
-            return ['success' => false, 'message' => 'Login e senha obrigatórios'];
+        $login = Sanitizer::string($dados['login'] ?? '');
+        $senha = (string) ($dados['senha'] ?? '');
+
+        if ($login === '' || $senha === '') {
+            return Response::validationError([
+                'login' => $login === '' ? 'Login obrigatório.' : '',
+                'senha' => $senha === '' ? 'Senha obrigatória.' : '',
+            ], 'Login e senha são obrigatórios.');
         }
 
-        $con = Db::getConnection();
+        $sql = "
+            SELECT u.usuario, u.login, u.senha, u.nome AS usuario_nome,
+                   u.ativo AS usuario_ativo, u.master, u.gerente, u.financeiro, u.tecnico, u.modulos,
+                   p.posto, p.nome AS posto_nome, p.ativo AS posto_ativo, p.modulo AS posto_modulo
+            FROM tbl_usuario u
+            JOIN tbl_posto p ON u.posto = p.posto
+            WHERE u.login = $1
+            LIMIT 1
+        ";
 
-        $sql = "SELECT u.usuario, u.login, u.senha, u.ativo AS usuario_ativo,
-                       p.posto, p.nome AS posto_nome, p.ativo AS posto_ativo
-                FROM tbl_usuario u
-                JOIN tbl_posto p ON u.posto = p.posto
-                WHERE u.login = $1
-                LIMIT 1";
+        $res = Db::execute($sql, [$login]);
 
-        $res = pg_query_params($con, $sql, [$login]);
-
-        if (pg_num_rows($res) === 1) {
+        if ($res && pg_num_rows($res) === 1) {
             $row = pg_fetch_assoc($res);
 
             if (!password_verify($senha, $row['senha'])) {
-                return ['success' => false, 'message' => 'Login ou Senha Inválido'];
+                return Response::error('Login ou senha inválido.', 401);
             }
 
             if ($row['usuario_ativo'] !== 't') {
-                return ['success' => false, 'message' => 'Usuário inativo'];
+                return Response::error('Usuário inativo.', 403);
             }
 
             if ($row['posto_ativo'] !== 't') {
-                return ['success' => false, 'message' => 'Posto inativo'];
+                return Response::error('Posto inativo.', 403);
             }
 
-            \App\Repository\IpAcessoRepository::registrar((int) $row['usuario'], \App\Repository\IpAcessoRepository::getIp());
+            $usuarioId = (int) $row['usuario'];
+            $postoId   = (int) $row['posto'];
 
-			session_regenerate_id(true);
+            $modulosPosto = json_decode((string) ($row['posto_modulo'] ?? ''), true);
+            if (!is_array($modulosPosto)) {
+                $modulosPosto = [];
+            }
+            PermissaoCacheService::gravarModulosPosto($postoId, $modulosPosto);
 
-            $_SESSION['usuario']     = $row['usuario'];
-            $_SESSION['login']       = $row['login'];
-            $_SESSION['posto']       = $row['posto'];
-            $_SESSION['posto_nome']  = $row['posto_nome'];
+            $permissoes = self::normalizarPermissoesExclusivas($row);
 
-            return ['success' => true];
+            $modulosUsuario = json_decode((string) ($row['modulos'] ?? ''), true);
+            if (!is_array($modulosUsuario)) {
+                $modulosUsuario = [];
+            }
+
+            if ($permissoes['master'] && empty($modulosUsuario) && !empty($modulosPosto)) {
+                $modulosUsuario = $modulosPosto;
+            }
+
+            PermissaoCacheService::gravarUsuario($usuarioId, $modulosUsuario, $permissoes);
+
+            IpAcessoRepository::registrar($usuarioId, IpAcessoRepository::getIp());
+
+            session_regenerate_id(true);
+
+            $_SESSION['usuario']      = $usuarioId;
+            $_SESSION['login']        = $row['login'];
+            $_SESSION['usuario_nome'] = $row['usuario_nome'];
+            $_SESSION['posto']        = $postoId;
+            $_SESSION['posto_nome']   = $row['posto_nome'];
+
+            $primeiraTela = ControleAcesso::obterPrimeiraTelaDisponivel($postoId, $usuarioId);
+            $redirect     = $primeiraTela !== null ? ('view/' . $primeiraTela) : 'view/menu';
+
+            return Response::ok(['redirect' => $redirect], 'Autenticado com sucesso.');
         }
 
-        return ['success' => false, 'message' => 'Usuário não encontrado'];
+        return Response::error('Usuário não encontrado.', 401);
+    }
+
+    private static function normalizarPermissoesExclusivas(array $row): array
+    {
+        $perm = [
+            'master'     => false,
+            'gerente'    => false,
+            'financeiro' => false,
+            'tecnico'    => false,
+        ];
+
+        foreach (['master', 'gerente', 'financeiro', 'tecnico'] as $chave) {
+            if (($row[$chave] ?? 'f') === 't') {
+                $perm[$chave] = true;
+                break;
+            }
+        }
+
+        return $perm;
     }
 }

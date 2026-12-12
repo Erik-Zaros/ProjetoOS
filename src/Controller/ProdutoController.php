@@ -4,41 +4,66 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Model\Produto;
-use App\Repository\ProdutoRepository;
+use App\Service\ProdutoService;
+use App\Service\Export\CsvExporter;
+use App\Service\Export\ProdutoCsvExportService;
 
 class ProdutoController
 {
-    public static function cadastrar($dados, $posto)
+    public static function cadastrar(array $dados): array
     {
-        $produto = new Produto($dados, $posto);
-        return $produto->salvar();
+        return (new ProdutoService())->cadastrar($dados);
     }
 
-    public static function editar($dados, $posto)
+    public static function editar(array $dados): array
     {
-        $produto = new Produto($dados, $posto);
-        return $produto->atualizar();
+        return (new ProdutoService())->atualizar($dados);
     }
 
-    public static function buscar($produto, $posto)
+    public static function buscar(int $produto): array
     {
-        $resultado = ProdutoRepository::buscarPorId($produto, $posto);
-        return $resultado ?: ['success' => false, 'error' => 'Produto não encontrado.'];
+        return (new ProdutoService())->buscarPorId($produto);
     }
 
-    public static function listar($posto)
+    public static function listar(): array
     {
-        return ProdutoRepository::listarTodos($posto);
+        return (new ProdutoService())->listarTodos();
     }
 
-    public static function apagar($dados, $posto)
+    public static function apagar(int $produto): array
     {
-        return Produto::excluir($dados, $posto);
+        return (new ProdutoService())->excluir($produto);
     }
 
-    public static function autocomplete($termo, $posto)
+    public static function autocomplete(string $termo): array
     {
-        return ProdutoRepository::autocomplete($termo, $posto);
+        return (new ProdutoService())->autocomplete($termo);
+    }
+
+    public static function lupa(string $tipo = 'descricao', string $termo = '', bool $somenteAtivos = false): array
+    {
+        return (new ProdutoService())->buscarLupa($tipo, $termo, $somenteAtivos);
+    }
+
+    public static function exportarListagemCsv(int $posto): void
+    {
+        $service = new ProdutoCsvExportService();
+
+        try {
+            if (!$service->temRegistros($posto)) {
+                header('Location: ../../view/produto?alerta=true');
+                exit;
+            }
+
+            $linhas = $service->linhas($posto);
+        } catch (\Throwable $e) {
+            error_log($e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+            http_response_code(500);
+            header('Content-Type: text/plain; charset=UTF-8');
+            echo 'Não foi possível gerar o arquivo.';
+            return;
+        }
+
+        (new CsvExporter())->stream('relatorio_produto.csv', $service->headers(), $linhas);
     }
 }

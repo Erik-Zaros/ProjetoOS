@@ -1,0 +1,36 @@
+.btn {
+    border-radius: 0 !important;
+    padding: 0.52rem 1.15rem;
+    font-size: 0.94rem;
+    font-weight: 600;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.38rem;
+    letter-spacing: 0.01em;
+}
+
+.btn-sm {
+    border-radius: 0 !important;
+    padding: 0.42rem 0.92rem;
+    font-size: 0.875rem;
+    min-height: 36px;
+}
+
+.btn-lg {
+    border-radius: 0 !important;
+    padding: 0.68rem 1.45rem;
+    font-size: 1.05rem;
+    min-height: 48px;
+}
+
+.btn-group > .btn,
+.input-group > .btn {
+    border-radius: 0 !important;
+    min-height: 40px;
+}
+
+.input-group-sm > .btn {
+    min-height: 36px;
+}

@@ -1,6 +1,6 @@
 const TdocsWidget = (function () {
 
-  let _cfg       = {};
+  let _cfg        = {};
   let _hashesTemp = [];
 
   function init(cfg) {
@@ -19,15 +19,10 @@ const TdocsWidget = (function () {
 
   function vincular(referenciaId, hashes) {
     if (!hashes || hashes.length === 0) return;
-    $.ajax({
-      url: '../public/tdocs/vincular_temp.php',
-      method: 'POST',
-      data: {
-        hashes:         JSON.stringify(hashes),
-        referencia_id:  referenciaId,
-        contexto_anexo: _cfg.contextoAnexo,
-      },
-      dataType: 'json',
+    AppAjax.post('../public/tdocs/ajax.php', 'vincularPorHashTemp', {
+      hashes:         JSON.stringify(hashes),
+      referencia_id:  referenciaId,
+      contexto_anexo: _cfg.contextoAnexo,
     });
   }
 
@@ -52,7 +47,7 @@ const TdocsWidget = (function () {
               </button>
             </div>
           </div>
-          <small class="text-muted">Máx. 15 MB — PDF, JPG, PNG, DOCX, XLSX, TXT</small>
+          <small class="text-muted">Máx. 10 MB — PDF, JPG, PNG, DOCX, XLSX, TXT</small>
           <table class="table table-bordered table-striped table-hover mt-3" id="tabelaAnexos">
             <thead>
               <tr>
@@ -66,57 +61,53 @@ const TdocsWidget = (function () {
             <tbody></tbody>
           </table>
         </div>
-      </div>
 
-      <div class="modal fade" id="tdocsImagemModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-xl modal-dialog">
+      <div class="modal fade app-modal" id="tdocsImagemModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered">
           <div class="modal-content">
-            <div class="modal-header text-dark">
-              <h5 class="modal-title" id="tdocsImagemModalLabel">Visualizar Anexo</h5>
-              <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            <div class="modal-header">
+              <h5 class="modal-title" id="tdocsImagemModalLabel"><i class="bi bi-image me-2 text-primary"></i>Visualizar Anexo</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
             </div>
             <div class="modal-body text-center" style="min-height:60vh;">
-              <img id="tdocsImagemPreview" src="" alt="" class="img-fluid rounded" style="max-height:75vh;">
+              <img id="tdocsImagemPreview" src="" alt="" class="img-fluid" style="max-height:75vh;">
             </div>
             <div class="modal-footer">
               <a id="tdocsImagemDownload" href="#" target="_blank" class="btn btn-outline-primary btn-sm">
-                <i class="bi bi-download"></i> Baixar
+                <i class="bi bi-download me-1"></i>Baixar
               </a>
-              <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Fechar</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">
+                <i class="bi bi-x-lg me-1"></i>Fechar
+              </button>
             </div>
           </div>
         </div>
+      </div>
     `);
 
     $('#btnEnviarAnexo').on('click', _upload);
   }
 
   function _carregarTipos() {
-    $.ajax({
-      url: '../public/tipo_anexo/listar.php',
-      method: 'GET',
-      data: { contexto_anexo: _cfg.contextoAnexo },
-      dataType: 'json',
-      success: function (tipos) {
+    AppAjax.get('../public/tipo_anexo/ajax.php', 'listar', { contexto_anexo: _cfg.contextoAnexo })
+      .done(function (res) {
+        const tipos = Array.isArray(res && res.data) ? res.data : [];
         $('#tdocsTipo').empty().append('<option value="">Selecione o tipo</option>');
         tipos.forEach(function (t) {
           if (t.ativo === 't' || t.ativo === true) {
             $('#tdocsTipo').append(`<option value="${t.tipo_anexo}">${t.descricao}</option>`);
           }
         });
-      },
-    });
+      });
   }
 
   function _listar() {
-    $.ajax({
-      url: '../public/tdocs/listar.php',
-      method: 'GET',
-      data: { referencia_id: _cfg.referenciaId, contexto_anexo: _cfg.contextoAnexo },
-      dataType: 'json',
-      success: function (docs) {
-        _renderLinhas(docs);
-      },
+    AppAjax.get('../public/tdocs/ajax.php', 'listar', {
+      referencia_id: _cfg.referenciaId,
+      contexto_anexo: _cfg.contextoAnexo
+    }).done(function (res) {
+      const docs = Array.isArray(res && res.data) ? res.data : [];
+      _renderLinhas(docs);
     });
   }
 
@@ -130,10 +121,10 @@ const TdocsWidget = (function () {
     }
 
     docs.forEach(function (d) {
-      const tamanho    = _formatarTamanho(parseInt(d.tamanho));
-      const data       = (d.data_input || '').substring(0, 16).replace('T', ' ');
-      const ehImagem   = ['jpg','jpeg','png','gif','webp'].includes((d.extensao || '').toLowerCase());
-      const urlDownload = `../public/tdocs/download.php?tdocs=${d.tdocs}`;
+      const tamanho     = _formatarTamanho(parseInt(d.tamanho, 10));
+      const data        = (d.data_input || '').substring(0, 16).replace('T', ' ');
+      const ehImagem    = ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes((d.extensao || '').toLowerCase());
+      const urlDownload = `../public/tdocs/ajax.php?action=download&tdocs=${encodeURIComponent(d.tdocs)}`;
 
       const linkNome = ehImagem
         ? `<a href="#" class="tdocs-ver-imagem text-decoration-none"
@@ -182,21 +173,16 @@ const TdocsWidget = (function () {
         showCancelButton: true,
         confirmButtonText: 'Sim',
         cancelButtonText: 'Cancelar',
-      }).then((result) => {
+      }).then(function (result) {
         if (!result.isConfirmed) return;
-        $.ajax({
-          url: '../public/tdocs/remover.php',
-          method: 'POST',
-          data: { tdocs: id },
-          dataType: 'json',
-          success: function (res) {
-            if (res.status === 'success') {
+        AppAjax.post('../public/tdocs/ajax.php', 'remover', { tdocs: id })
+          .done(function (res) {
+            if (res && res.success) {
               $tr.remove();
             } else {
-              Swal.fire('Erro', res.message, 'error');
+              Swal.fire('Erro', (res && res.message) || 'Erro ao remover anexo.', 'error');
             }
-          },
-        });
+          });
       });
     });
   }
@@ -221,44 +207,40 @@ const TdocsWidget = (function () {
     formData.append('contexto_anexo', _cfg.contextoAnexo);
 
     const isEdicao = !!_cfg.referenciaId;
-    const url      = isEdicao
-      ? '../public/tdocs/upload_direto.php'
-      : '../public/tdocs/upload_temp.php';
+    const action   = isEdicao ? 'uploadDireto' : 'uploadTemp';
 
-    if (isEdicao) formData.append('referencia_id', _cfg.referenciaId);
+    if (isEdicao) {
+      formData.append('referencia_id', _cfg.referenciaId);
+    }
 
     $('#btnEnviarAnexo').prop('disabled', true).html('<span class="spinner-border spinner-border-sm"></span>');
 
-    $.ajax({
-      url: url, method: 'POST', data: formData,
-      processData: false, contentType: false, dataType: 'json',
-      success: function (res) {
-        if (res.status === 'success') {
+    AppAjax.post('../public/tdocs/ajax.php', action, formData)
+      .done(function (res) {
+        if (res && res.success && res.data) {
           if (!isEdicao) {
-            _hashesTemp.push(res.hash_temp);
-            _adicionarLinhaTemp(res);
+            _hashesTemp.push(res.data.hash_temp);
+            _adicionarLinhaTemp(res.data);
           } else {
             _listar();
           }
           $('#tdocsArquivo').val('');
           Swal.fire({ icon: 'success', title: 'Enviado!', timer: 1500, showConfirmButton: false });
         } else {
-          Swal.fire('Erro', res.message, 'error');
+          Swal.fire('Erro', (res && res.message) || 'Erro ao enviar arquivo.', 'error');
         }
-      },
-      error: function () {
+      })
+      .fail(function () {
         Swal.fire('Erro', 'Falha na comunicação com o servidor.', 'error');
-      },
-      complete: function () {
+      })
+      .always(function () {
         $('#btnEnviarAnexo').prop('disabled', false).html('<i class="bi bi-upload"></i> Enviar');
-      },
-    });
+      });
   }
 
   function _adicionarLinhaTemp(res) {
     const $tbody   = $('#tabelaAnexos tbody');
     const tipoDesc = $('#tdocsTipo option:selected').text();
-    const ehImagem = ['jpg','jpeg','png','gif','webp'].includes((res.extensao || '').toLowerCase());
 
     $tbody.find('tr td[colspan]').parent().remove();
 
@@ -280,7 +262,7 @@ const TdocsWidget = (function () {
 
     $(document).off('click', '.btnRemoverTemp').on('click', '.btnRemoverTemp', function () {
       const hash = $(this).closest('tr').data('hash');
-      _hashesTemp = _hashesTemp.filter(h => h !== hash);
+      _hashesTemp = _hashesTemp.filter(function (h) { return h !== hash; });
       $(this).closest('tr').remove();
     });
   }
@@ -313,3 +295,4 @@ const TdocsWidget = (function () {
 
 })();
 
+window.TdocsWidget = TdocsWidget;

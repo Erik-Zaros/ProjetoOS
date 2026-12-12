@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Repository\TipoAnexoRepository;
+use App\Service\TipoAnexoService;
 
-class TipoAnexoController
+final class TipoAnexoController
 {
-    public static function listar(int $contextoAnexo): array
+    public static function listar(string|int $contexto): array
     {
-        return TipoAnexoRepository::listarPorContexto($contextoAnexo);
+        return (new TipoAnexoService())->listarPorContexto($contexto);
     }
 }

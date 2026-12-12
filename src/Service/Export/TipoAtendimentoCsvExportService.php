@@ -6,46 +6,45 @@ use App\Core\Db;
 
 class TipoAtendimentoCsvExportService
 {
-    public function gerar($posto)
+    public function headers(): array
     {
-        $con = Db::getConnection();
-        $posto = intval($posto);
+        return ['Código Tipo Atendimento', 'Descrição Tipo Atendimento', 'Status Tipo Atendimento', 'Data Cadastro'];
+    }
 
-        $sqlVerifica = "SELECT COUNT(1) AS tipo_atendimento FROM tbl_tipo_atendimento WHERE posto = {$posto}";
-        $resVerifica = pg_query($con, $sqlVerifica);
+    public function temRegistros(int $posto): bool
+    {
+        $res = Db::execute('SELECT 1 FROM tbl_tipo_atendimento WHERE posto = $1 LIMIT 1', [$posto]);
+        return $res !== false && pg_num_rows($res) > 0;
+    }
 
-        if (pg_num_rows($resVerifica) === 0) {
-            header("Location: ../../view/tipo_atendimento?alerta=true");exit;
+    public function linhas(int $posto): iterable
+    {
+        $res = Db::execute("
+            SELECT codigo,
+                   descricao,
+                   CASE WHEN ativo IS TRUE THEN 'Ativo' ELSE 'Inativo' END AS ativo,
+                   to_char(data_input, 'DD/MM/YYYY') AS data_input
+            FROM tbl_tipo_atendimento
+            WHERE posto = $1
+            ORDER BY codigo ASC
+        ", [$posto]);
+
+        if ($res === false) {
+            throw new \RuntimeException('Erro ao consultar tipos de atendimento.');
         }
 
-        $sql = " SELECT tbl_tipo_atendimento.codigo,
-                        tbl_tipo_atendimento.descricao,
-                        CASE WHEN tbl_tipo_atendimento.ativo IS TRUE
-                             THEN 'Ativo'
-                             ELSE 'Inativo'
-                        END AS ativo,
-                        to_char(tbl_tipo_atendimento.data_input, 'DD/MM/YYYY') AS data_input
-                    FROM tbl_tipo_atendimento
-                    WHERE posto = $posto
-                    ORDER BY codigo ASC
-                ";
-        $res = pg_query($con, $sql);
+        return $this->iterar($res);
+    }
 
-
-        header('Content-Type: text/csv; charset=UTF-8');
-        header('Content-Disposition: attachment; filename=relatorio_tipo_atendimento.csv');
-
-        $output = fopen('php://output', 'w');
-
-        $cabecalho = ['Código Tipo Atendimento', 'Descrição Tipo Atendimento', 'Status Tipo Atendimento', 'Data Cadastro'];
-        fputcsv($output, $cabecalho, ';');
-
+    private function iterar($res): \Generator
+    {
         while ($row = pg_fetch_assoc($res)) {
-
-            fputcsv($output, [$row['codigo'], $row['descricao'], $row['ativo'], $row['data_input']], ';');
+            yield [
+                $row['codigo'],
+                $row['descricao'],
+                $row['ativo'],
+                $row['data_input'],
+            ];
         }
-
-        fclose($output);
-        exit;
     }
 }

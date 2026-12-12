@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Repository\LogAuditorRepository;
+use App\Service\LogAuditorService;
 
-class LogAuditorController
+final class LogAuditorController
 {
-    public static function buscarPorRegistro(string $tabela, $idRegistro, $posto): array
+    public static function buscarPorRegistro(string $tabela, string $idRegistro): array
     {
-        return LogAuditorRepository::buscarPorRegistro($tabela, (string) $idRegistro, (int) $posto);
+        return (new LogAuditorService())->buscarPorRegistro($tabela, $idRegistro);
     }
 }

@@ -1,89 +1,107 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Repository;
 
-use App\Core\Db;
+use App\Model\LogAuditor;
 use App\Model\Posto;
 
-class PostoRepository
+class PostoRepository extends BaseRepository
 {
     public function buscarPorId(int $postoId): ?Posto
     {
-        $con = Db::getConnection();
+        $sql = "
+            SELECT posto, nome, ativo, modulo
+            FROM tbl_posto
+            WHERE posto = $1
+            LIMIT 1
+        ";
 
-        $sql = "SELECT posto,
-                       nome,
-                       ativo,
-                       modulo
-                FROM tbl_posto
-                WHERE posto = {$postoId}
-                LIMIT 1";
+        $row = $this->fetchOne($sql, [$postoId]);
+        return $row ? $this->tratar($row) : null;
+    }
 
-        $res = pg_query($con, $sql);
+    public function buscarValorHora(int $postoId): float
+    {
+        $val = $this->fetchValue(
+            "SELECT COALESCE(valor_hora, 0) AS valor_hora FROM tbl_posto WHERE posto = $1 LIMIT 1",
+            [$postoId],
+            'valor_hora'
+        );
 
-        if (!$res || pg_num_rows($res) === 0) {
-            return null;
+        return $val !== null ? (float) $val : 0.0;
+    }
+
+    public function atualizarValorHora(int $postoId, float $valorHora): bool
+    {
+        $antes = $this->buscarValorHora($postoId);
+
+        $sql = "
+            UPDATE tbl_posto
+               SET valor_hora = $1
+             WHERE posto = $2
+        ";
+
+        $res = $this->execute($sql, [$valorHora, $postoId]);
+        $ok  = $res !== false && pg_affected_rows($res) > 0;
+
+        if ($ok) {
+            LogAuditor::registrar(
+                'tbl_posto',
+                (string) $postoId,
+                'update',
+                ['valor_hora' => $antes],
+                ['valor_hora' => $valorHora],
+                $this->usuario,
+                $postoId
+            );
         }
 
-        return $this->tratar(pg_fetch_assoc($res));
+        return $ok;
     }
 
     public function buscarNome(int $postoId): ?string
     {
-        $con = Db::getConnection();
+        $sql = "
+            SELECT trim(upper(fn_retira_especiais(nome))) AS nome_posto
+            FROM tbl_posto
+            WHERE posto = $1
+            LIMIT 1
+        ";
 
-        $sql = "SELECT trim(upper(fn_retira_especiais(nome))) AS nome_posto
-                FROM tbl_posto
-                WHERE posto = {$postoId}
-                LIMIT 1";
-
-        $res = pg_query($con, $sql);
-
-        if (!$res || pg_num_rows($res) === 0) {
-            return null;
-        }
-
-        return pg_fetch_result($res, 0, 'nome_posto');
+        $nome = $this->fetchValue($sql, [$postoId], 'nome_posto');
+        return $nome !== null ? (string) $nome : null;
     }
 
     public function usaModulo(int $postoId, string $modulo): bool
     {
-        $con = Db::getConnection();
+        $sql = "
+            SELECT 1
+            FROM tbl_posto
+            WHERE posto = $1
+              AND (
+                  (modulo->$2->>'ativo')::boolean IS TRUE
+                  OR trim(modulo->>$2) = 't'
+              )
+            LIMIT 1
+        ";
 
-        $modulo = pg_escape_string($con, $modulo);
-
-        $sql = "SELECT 1
-                FROM tbl_posto
-                WHERE posto = {$postoId}
-                AND modulo ? '{$modulo}'
-                AND trim(modulo->>'{$modulo}') = 't'
-                LIMIT 1";
-
-        $res = pg_query($con, $sql);
-
-        return $res && pg_num_rows($res) > 0;
+        return $this->fetchOne($sql, [$postoId, $modulo]) !== null;
     }
 
     public function listarTodos(): array
     {
-        $con = Db::getConnection();
+        $sql = "
+            SELECT posto, nome, ativo, modulo
+            FROM tbl_posto
+            ORDER BY nome
+        ";
 
-        $sql = "SELECT posto,
-                       nome,
-                       ativo,
-                       modulo
-                FROM tbl_posto
-                ORDER BY nome";
-
-        $res = pg_query($con, $sql);
-
-        if (!$res) {
-            return [];
-        }
-
+        $rows   = $this->fetchAll($sql);
         $postos = [];
 
-        while ($row = pg_fetch_assoc($res)) {
+        foreach ($rows as $row) {
             $postos[] = $this->tratar($row)->toArray();
         }
 

@@ -3,21 +3,14 @@
 require_once __DIR__ . '/../vendor/autoload.php';
 
 use App\Auth\Autenticador;
-use App\Service\PostoService;
 
 Autenticador::iniciar();
-$posto_service = new PostoService();
 
 $title     = 'Consulta de Estoque';
 $pageTitle = 'CONSULTA DE ESTOQUE';
 
-$usa_modulo_estoque = $posto_service->usaModulo("estoque");
-
 ob_start();
-
-if ($usa_modulo_estoque == false) {
-  include 'modal_sem_permissao.php';
-} else { ?>
+?>
 
 <div class="row">
   <div class="col-lg-4 col-12">
@@ -57,7 +50,7 @@ if ($usa_modulo_estoque == false) {
     <i class="bi bi-funnel-fill me-1"></i> Filtros
   </div>
   <div class="card-body">
-    <form id="filtroEstoque" class="row g-3">
+    <form id="filtroEstoque" class="row g-3" novalidate>
 
       <div class="col-md-4">
         <label class="form-label">Tipo de Item</label>
@@ -90,8 +83,8 @@ if ($usa_modulo_estoque == false) {
       </div>
 
       <div class="col-md-2 d-flex align-items-end gap-2">
-        <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-search me-1 icone"></i>Pesquisar</button>
-        <button type="button" id="btnLimpar" class="btn btn-secondary btn-sm"><i class="bi bi-eraser me-1 icone"></i>Limpar</button>
+        <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-search me-1"></i>Pesquisar</button>
+        <button type="button" id="btnLimpar" class="btn btn-secondary btn-sm"><i class="bi bi-eraser me-1"></i>Limpar</button>
       </div>
     </form>
   </div>
@@ -123,41 +116,42 @@ if ($usa_modulo_estoque == false) {
   </div>
 </div>
 
-<div class="modal fade" id="movModal" tabindex="-1" aria-labelledby="movModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-xl">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="movModalLabel"><i class="bi bi-clock-history me-1"></i> Movimentações do Item</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
-      </div>
-      <div class="modal-body">
-        <div class="table-responsive">
-          <table class="table table-bordered table-striped table-hover nowrap" id="movModalTable">
-            <thead>
-              <tr>
-                <th class="text-center">#</th>
-                <th class="text-center">Data</th>
-                <th class="text-center">Tipo</th>
-                <th class="text-center">Qtde</th>
-                <th class="text-center">OS</th>
-                <th class="text-center">Motivo</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr><td colspan="6" class="text-center text-muted">Sem dados</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Fechar</button>
-      </div>
-    </div>
-  </div>
+<?php
+include_once __DIR__ . '/componentes/modal_base.php';
+
+modal_base_inicio([
+    'id'        => 'movModal',
+    'titulo'    => 'Movimentações do Item',
+    'icone'     => 'bi bi-clock-history text-primary',
+    'tamanho'   => 'xl',
+    'scrollable'=> true,
+    'body_class'=> 'p-3',
+]);
+?>
+<div class="table-responsive">
+  <table class="table table-bordered table-striped table-hover nowrap" id="movModalTable">
+    <thead>
+      <tr>
+        <th class="text-center">#</th>
+        <th class="text-center">Data</th>
+        <th class="text-center">Tipo</th>
+        <th class="text-center">Qtde</th>
+        <th class="text-center">OS</th>
+        <th class="text-center">Motivo</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td colspan="6" class="text-center text-muted">Sem dados</td></tr>
+    </tbody>
+  </table>
 </div>
+<?php
+modal_base_fim(
+    '<button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal"><i class="bi bi-x-lg me-1"></i>Fechar</button>'
+);
+?>
 
 <?php
-}
 $content = ob_get_clean();
 include 'layout.php';
 ?>

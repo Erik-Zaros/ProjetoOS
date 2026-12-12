@@ -1,31 +1,42 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Model;
-
-use App\Core\Db;
 
 class OsItem
 {
-    public static function remover($os_item, $os, $posto)
+    private ?int $id;
+    private int  $os;
+    private int  $peca;
+    private int  $quantidade;
+    private ?int $servicoRealizado;
+    private int  $posto;
+
+    public function __construct(array $dados, int $posto)
     {
-        $con = Db::getConnection();
-        $os_item = (int) $os_item;
-        $os = (int) $os;
-        $posto = (int) $posto;
+        $this->id               = isset($dados['os_item']) ? (int) $dados['os_item'] : null;
+        $this->os               = (int) ($dados['os']         ?? 0);
+        $this->peca             = (int) ($dados['peca']       ?? 0);
+        $this->quantidade       = (int) ($dados['quantidade'] ?? 1);
+        $this->servicoRealizado = isset($dados['servico_realizado']) ? (int) $dados['servico_realizado'] : null;
+        $this->posto            = $posto;
+    }
 
-        if ($os_item <= 0) {
-            return ['status' => 'error', 'message' => 'ID de item inválido.'];
-        }
+    public function getId(): ?int               { return $this->id; }
+    public function getOs(): int                { return $this->os; }
+    public function getPeca(): int              { return $this->peca; }
+    public function getQuantidade(): int        { return $this->quantidade; }
+    public function getServicoRealizado(): ?int { return $this->servicoRealizado; }
+    public function getPosto(): int             { return $this->posto; }
 
-        $sql = "DELETE FROM tbl_os_item WHERE os_item = {$os_item} AND os = {$os} AND posto = {$posto}";
-        $res = pg_query($con, $sql);
-
-        if ($res && pg_affected_rows($res) > 0) {
-            return ['status' => 'success', 'message' => 'Item removido com sucesso!'];
-        }
-
-        return ['status' => 'error', 'message' => 'Item não encontrado ou sem permissão para remover.'];
+    public function toArray(): array
+    {
+        return [
+            'os_item'           => $this->id,
+            'os'                => $this->os,
+            'peca'              => $this->peca,
+            'quantidade'        => $this->quantidade,
+            'servico_realizado' => $this->servicoRealizado,
+            'posto'             => $this->posto,
+        ];
     }
 }

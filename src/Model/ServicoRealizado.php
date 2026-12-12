@@ -2,143 +2,37 @@
 
 namespace App\Model;
 
-use App\Core\Db;
-use App\Auth\Autenticador;
-use App\Model\LogAuditor;
-use App\Repository\ServicoRealizadoRepository;
-
 class ServicoRealizado
 {
-    private $dados;
-    private $posto;
+    private ?int   $id;
+    private string $descricao;
+    private bool   $ativo;
+    private bool   $usaEstoque;
+    private int    $posto;
 
-    public function __construct(array $dados, $posto)
+    public function __construct(array $dados, int $posto)
     {
-        $this->dados = $dados;
-        $this->posto = $posto;
+        $this->id         = isset($dados['servico_realizado']) ? (int) $dados['servico_realizado'] : null;
+        $this->descricao  = trim($dados['descricao'] ?? '');
+        $this->ativo      = in_array($dados['ativo'] ?? null, ['t', 'on', true, 'true', 1, '1'], true);
+        $this->usaEstoque = in_array($dados['usa_estoque'] ?? null, ['t', 'on', true, 'true', 1, '1'], true);
+        $this->posto      = $posto;
     }
 
-    public function salvar()
+    public function getId(): ?int           { return $this->id; }
+    public function getDescricao(): string  { return $this->descricao; }
+    public function isAtivo(): bool         { return $this->ativo; }
+    public function usaEstoque(): bool      { return $this->usaEstoque; }
+    public function getPosto(): int         { return $this->posto; }
+
+    public function toArray(): array
     {
-        $con = Db::getConnection();
-        $usuario = Autenticador::getUsuario();
-
-        $descricao    = pg_escape_string($this->dados['descricao']);
-        $ativo     = ($this->dados['ativo'] === 't') ? 't' : 'f';
-        $usa_estoque = ($this->dados['usa_estoque']  === 't') ? 't' : 'f';
-        $posto     = intval($this->posto);
-
-        $sqlCheck = "SELECT * FROM tbl_servico_realizado WHERE descricao = '{$descricao}' AND posto = {$posto}";
-        $check = pg_query($con, $sqlCheck);
-
-        if (pg_num_rows($check) > 0) {
-            return ['status' => 'error', 'message' => 'Serviço Realizado já cadastrado com essa descrição!'];
-        }
-
-        $sqlInsert = "INSERT INTO tbl_servico_realizado (descricao, ativo, usa_estoque, posto)
-                      VALUES ('{$descricao}', '{$ativo}', '{$usa_estoque}', {$posto}) RETURNING servico_realizado";
-        $insert = pg_query($con, $sqlInsert);
-
-        if (pg_num_rows($insert) > 0) {
-            $servico_realizado = pg_fetch_result($insert, 0, 'servico_realizado');
-            $depois = [
-                'descricao'    => $descricao,
-                'ativo' => $ativo,
-                'usa_estoque'     => $usa_estoque
-            ];
-
-            $antes = null;
-
-            LogAuditor::registrar(
-                'tbl_servico_realizado',
-                $servico_realizado,
-                'insert',
-                $antes,
-                $depois,
-                $usuario,
-                $posto
-            );
-
-            return ['status' => 'success', 'message' => 'Serviço Realizado cadastrado com sucesso!'];
-        }
-        return ['status' => 'error', 'message' => 'Erro ao cadastrar Serviço Realizado!'];
-    }
-
-    public function atualizar()
-    {
-        $con = Db::getConnection();
-        $usuario = Autenticador::getUsuario();
-
-        $descricao = pg_escape_string($this->dados['descricao']);
-        $ativo     = ($this->dados['ativo'] === 't') ? 't' : 'f';
-        $usa_estoque     = ($this->dados['usa_estoque'] === 't') ? 't' : 'f';
-        $servico_realizado   = intval($this->dados['servico_realizado']);
-        $posto     = intval($this->posto);
-
-        $sqlCheck = "SELECT 1 FROM tbl_servico_realizado WHERE descricao = '{$descricao}' AND servico_realizado != {$servico_realizado} AND posto = {$posto}";
-        $check = pg_query($con, $sqlCheck);
-
-        if (pg_num_rows($check) > 0) {
-            return ['status' => 'error', 'message' => 'Já existe um serviço realizado com essa descrição.'];
-        }
-
-        $sqlAntes = "SELECT descricao, ativo, usa_estoque FROM tbl_servico_realizado WHERE servico_realizado = $servico_realizado AND posto = $posto";
-        $resAntes = pg_query($con, $sqlAntes);
-
-        if (pg_num_rows($resAntes) > 0) {
-            $descicaoAntes = pg_fetch_result($resAntes, 0, 'descricao');
-            $ativoAntes = pg_fetch_result($resAntes, 0, 'ativo');
-            $usaEstoqueAntes = pg_fetch_result($resAntes, 0, 'usa_estoque');
-
-            $antes = [
-                'descricao'    => $descicaoAntes,
-                'ativo' => $ativoAntes,
-                'usa_estoque' => $usaEstoqueAntes
-            ];
-        }
-
-        $sqlUpdate = "UPDATE tbl_servico_realizado SET descricao = '{$descricao}', ativo = '{$ativo}', usa_estoque = '{$usa_estoque}'
-                      WHERE servico_realizado = {$servico_realizado} AND posto = {$posto}";
-        $update = pg_query($con, $sqlUpdate);
-
-        if ($update) {
-            $depois = [
-                'descricao'    => $descricao,
-                'ativo' => $ativo,
-                'usa_estoque' => $usa_estoque
-            ];
-
-            LogAuditor::registrar(
-                'tbl_servico_realizado',
-                $servico_realizado,
-                'update',
-                $antes,
-                $depois,
-                $usuario,
-                $posto
-            );
-
-        return ['status' => 'success', 'message' => 'Serviço Realizado atualizado com sucesso!'];
-        }
-
-        return ['status' => 'error', 'message' => 'Erro ao atualizar Serviço Realizado.'];
-    }
-
-    public static function excluir($servico_realizado, $posto)
-    {
-        $con = Db::getConnection();
-        $posto = (int) $posto;
-        $servico_realizado = (int) $servico_realizado;
-
-        if (ServicoRealizadoRepository::temVinculoComOs($servico_realizado, $posto)) {
-            return ['status' => 'error', 'message' => 'Não é possível excluir. O Serviço Realizado já tem vinculo com ordens de serviço.'];
-        }
-
-        $sql = "DELETE FROM tbl_servico_realizado WHERE servico_realizado = {$servico_realizado} AND posto = {$posto}";
-        $res = pg_query($con, $sql);
-
-        return $res
-            ? ['status' => 'success', 'message' => 'Serviço Realizado excluído com sucesso.']
-            : ['status' => 'error', 'message' => 'Erro ao excluir serviço Realizado.'];
+        return [
+            'servico_realizado' => $this->id,
+            'descricao'         => $this->descricao,
+            'ativo'             => $this->ativo,
+            'usa_estoque'       => $this->usaEstoque,
+            'posto'             => $this->posto,
+        ];
     }
 }

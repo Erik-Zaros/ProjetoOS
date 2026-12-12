@@ -1,39 +1,45 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Service;
 
-use App\Service\Cache;
+use App\Response\Response;
+use App\Sanitizer\Sanitizer;
 
 class CepService
 {
-    public static function buscar($cep)
+    public static function buscar(string $cep): array
     {
-        if (!preg_match('/^\d{8}$/', $cep)) {
-            return json_encode(['erro' => 'CEP inválido']);
+        $cepLimpo = Sanitizer::onlyDigits($cep);
+
+        if (!preg_match('/^\d{8}$/', $cepLimpo)) {
+            return Response::error('CEP inválido. Informe 8 dígitos.', 422);
         }
 
-        $cache = new Cache('cep', $cep);
-
+        $cache = new Cache('cep', $cepLimpo);
         $dados = $cache->getFromCache();
 
         if (!empty($dados)) {
-            return $dados;
+            $decoded = json_decode($dados, true);
+            if (is_array($decoded) && empty($decoded['erro'])) {
+                return Response::ok($decoded);
+            }
         }
 
-        $url = "https://viacep.com.br/ws/$cep/json/";
+        $url      = "https://viacep.com.br/ws/{$cepLimpo}/json/";
         $response = @file_get_contents($url);
 
         if (!$response) {
-            return json_encode([
-                'erro' => 'Erro ao consultar o CEP'
-            ]);
+            return Response::error('Erro ao consultar o CEP.', 502);
         }
 
-		$retorno = json_decode($response, true);
-		if (!array_key_exists("erro", $retorno)) {
-			$cache->writeCache($response);
-		}
+        $retorno = json_decode($response, true);
+        if (!is_array($retorno) || !empty($retorno['erro'])) {
+            return Response::notFound('CEP não encontrado.');
+        }
 
-        return $response;
+        $cache->writeCache($response);
+        return Response::ok($retorno);
     }
 }

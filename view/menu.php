@@ -8,7 +8,21 @@ Autenticador::iniciar();
 
 $title = 'Dashboard';
 $pageTitle = 'DASHBOARD';
+$anoAtual = (int) date('Y');
 ob_start(); ?>
+
+<div class="d-flex justify-content-start align-items-center mb-3">
+    <div class="d-flex align-items-center gap-2">
+        <label for="filtro-ano" class="form-label mb-0 fw-semibold text-body-secondary small text-uppercase">
+            <i class="bi bi-calendar3 me-1"></i>Ano:
+        </label>
+        <select id="filtro-ano" class="form-select form-select-sm" style="width: 110px;">
+            <?php for ($a = $anoAtual; $a >= $anoAtual - 5; $a--): ?>
+                <option value="<?= $a ?>" <?= $a === $anoAtual ? 'selected' : '' ?>><?= $a ?></option>
+            <?php endfor; ?>
+        </select>
+    </div>
+</div>
 
 <div class="row g-3 mb-3">
     <div class="col-6 col-sm-4 col-lg-2">
@@ -70,7 +84,7 @@ ob_start(); ?>
 <div class="row g-3 mb-3">
     <div class="col-md-8">
         <div class="chart-card p-3">
-            <h6 class="fw-bold mb-1 text-body">OS ABERTAS — ÚLTIMOS 30 DIAS</h6>
+            <h6 class="fw-bold mb-1 text-body" id="titulo-os-timeline">Evolução Mensal de OS no ano de <?= $anoAtual ?></h6>
             <small class="text-body-secondary d-block mb-3">Clique nos pontos para visualizar ordens de serviço</small>
             <div style="position: relative; height: 260px;">
                 <canvas id="grafico-os-timeline"></canvas>
@@ -101,7 +115,7 @@ ob_start(); ?>
     <div class="col-md-6">
         <div class="chart-card p-3">
             <h6 class="fw-bold mb-1 text-body">MOVIMENTAÇÃO DE ESTOQUE</h6>
-            <small class="text-body-secondary d-block mb-3">Entradas e saídas nos últimos 6 meses</small>
+            <small class="text-body-secondary d-block mb-3">Entradas e saídas no ano</small>
             <div style="position: relative; height: 260px;">
                 <canvas id="grafico-estoque-mensal"></canvas>
             </div>
@@ -139,18 +153,22 @@ ob_start(); ?>
     </div>
 </div>
 
-<div class="modal fade" id="modalDashboard" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <span class="modal-title" id="modalDashboardLabel">Registros</span>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
-            </div>
-            <div class="modal-body" id="modalCorpo">
-            </div>
-        </div>
-    </div>
-</div>
+<?php
+include_once __DIR__ . '/componentes/modal_base.php';
+
+modal_base_inicio([
+    'id'        => 'modalDashboard',
+    'titulo'    => 'Registros',
+    'icone'     => 'bi bi-table text-primary',
+    'tamanho'   => 'xl',
+    'scrollable'=> true,
+    'body_id'   => 'modalCorpo',
+    'body_class'=> 'p-3',
+]);
+modal_base_fim(
+    '<button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal"><i class="bi bi-x-lg me-1"></i>Fechar</button>'
+);
+?>
 
 <?php
 $content = ob_get_clean();

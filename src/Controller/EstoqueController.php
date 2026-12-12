@@ -4,45 +4,27 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Model\Estoque;
-use App\Repository\EstoqueRepository;
+use App\Service\EstoqueService;
 
 class EstoqueController
 {
-    public static function lancar(array $dados, $posto)
+    public static function lancar(array $dados): array
     {
-        $m = new Estoque($dados, $posto);
-        return $m->lancar();
+        return (new EstoqueService())->lancar($dados);
     }
 
-    public static function saldo($posto, $produto = null, $peca = null)
+    public static function saldo($produto = null, $peca = null): array
     {
-        return ['saldo' => EstoqueRepository::saldo($posto, $produto, $peca)];
+        return (new EstoqueService())->saldo($produto, $peca);
     }
 
-    public static function listarMovimentos($posto, $produto = null, $peca = null, $limit = 20)
+    public static function listarMovimentos($produto = null, $peca = null, int $limit = 20): array
     {
-        return EstoqueRepository::listarMovimentos($posto, $produto, $peca, $limit);
+        return (new EstoqueService())->listarMovimentos($produto, $peca, $limit);
     }
 
-    public static function consultar($posto, $tipo = 'ambos', $termo = '', $somenteSaldo = false)
+    public static function consultar(string $tipo = 'ambos', string $termo = '', bool $somenteSaldo = false): array
     {
-        $rows = EstoqueRepository::consultarLista($posto, $tipo, $termo, $somenteSaldo);
-
-        $kpi = ['total' => 0, 'com_saldo' => 0, 'zerados' => 0, 'negativos' => 0];
-        $kpi['total'] = count($rows);
-        foreach ($rows as $r) {
-            if ($r['saldo'] > 0) {
-                $kpi['com_saldo']++;
-            }
-            if ($r['saldo'] == 0) {
-                $kpi['zerados']++;
-            }
-            if ($r['saldo'] < 0) {
-                $kpi['negativos']++;
-            }
-        }
-
-        return ['status' => 'success', 'kpi' => $kpi, 'rows' => $rows];
+        return (new EstoqueService())->consultar($tipo, $termo, $somenteSaldo);
     }
 }

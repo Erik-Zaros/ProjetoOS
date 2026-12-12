@@ -2,7 +2,7 @@
   'use strict';
 
   const Alerta = {
-    useToast: true, // alerta canto da tela
+    useToast: false, // alerta canto da tela
 
     timer: 3000,
 

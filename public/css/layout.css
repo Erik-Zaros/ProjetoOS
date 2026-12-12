@@ -1,13 +1,84 @@
-/* ============================================================
-   Ajustes Globais de Layout - AdminLTE 4 & ProjetoOS
-   ============================================================ */
-
-/* Permite que position: sticky funcione na rolagem da página */
 .app-main {
     overflow: visible !important;
 }
-   
-/* Alinhamento perfeito dos itens da Navbar (tela cheia, tema, usuário) */
+
+.card,
+.card-header,
+.card-body,
+.card-footer,
+.small-box,
+.alert,
+.badge,
+.modal-content,
+.modal-header,
+.modal-footer,
+.dropdown-menu,
+.dropdown-item,
+.nav-link,
+.page-link,
+.list-group-item,
+.accordion-item,
+.toast,
+.popover,
+.tooltip-inner,
+.progress,
+.progress-bar,
+.app-loader-card,
+.swal2-popup,
+.swal2-styled,
+.flatpickr-calendar,
+.flatpickr-day,
+.ui-autocomplete {
+    border-radius: 0 !important;
+}
+
+.modal-backdrop {
+    background-color: #090d16 !important;
+}
+
+.modal-backdrop.show {
+    opacity: 0.74 !important;
+}
+
+.app-modal .app-modal-xxl {
+    --bs-modal-width: 1180px;
+    max-width: min(1180px, 96vw);
+}
+
+.app-modal .modal-content {
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.app-modal .modal-header {
+    background-color: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 0.85rem 1.25rem;
+}
+
+.app-modal .modal-title {
+    font-weight: 700;
+    font-size: 1.05rem;
+}
+
+.app-modal .modal-footer {
+    background-color: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    padding: 0.75rem 1.25rem;
+}
+
+[data-bs-theme="dark"] .app-modal .modal-content {
+    background-color: #1a1d24;
+    border-color: #33394d;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78);
+}
+
+[data-bs-theme="dark"] .app-modal .modal-header,
+[data-bs-theme="dark"] .app-modal .modal-footer {
+    background-color: #222733;
+    border-color: #33394d;
+}
+
 .app-header .navbar-nav {
     display: flex;
     align-items: center;
@@ -37,11 +108,13 @@
     vertical-align: middle;
 }
 
-/* Card-header mais compacto em todo o sistema */
 .card-header {
-    padding: 0.5rem 0.875rem !important;
-    font-size: 0.925rem;
+    padding: 0.65rem 1rem !important;
+    font-size: 0.94rem;
     font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
 }
 
 .card-header .card-title {
@@ -50,9 +123,148 @@
     margin-bottom: 0;
 }
 
-/* ============================================================
-   Tema Escuro - Flatpickr
-   ============================================================ */
+[data-bs-theme="light"] .app-sidebar {
+    background-color: #ffffff !important;
+    border-right: 1px solid #e5e7eb;
+    color: #1f2937;
+}
+
+[data-bs-theme="light"] .app-sidebar .sidebar-brand {
+    border-bottom: 1px solid #e5e7eb;
+}
+
+[data-bs-theme="light"] .app-sidebar .brand-text {
+    color: #111827 !important;
+}
+
+[data-bs-theme="light"] .app-sidebar .nav-link {
+    color: #374151 !important;
+    border-radius: 0 !important;
+    margin: 2px 8px;
+    transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+[data-bs-theme="light"] .app-sidebar .nav-link:hover {
+    background-color: #f3f4f6 !important;
+    color: #111827 !important;
+}
+
+[data-bs-theme="light"] .app-sidebar .nav-link.active {
+    background-color: rgba(245, 158, 11, 0.12) !important;
+    color: #92400e !important;
+    font-weight: 600;
+}
+
+[data-bs-theme="dark"] .app-sidebar {
+    background-color: #1a1d24 !important;
+    border-right: 1px solid #2d323e;
+    color: #e2e8f0;
+}
+
+[data-bs-theme="dark"] .app-sidebar .sidebar-brand {
+    border-bottom: 1px solid #2d323e;
+}
+
+[data-bs-theme="dark"] .app-sidebar .brand-text {
+    color: #f8fafc !important;
+}
+
+[data-bs-theme="dark"] .app-sidebar .nav-link {
+    color: #cbd5e1 !important;
+    border-radius: 0 !important;
+    margin: 2px 8px;
+    transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+[data-bs-theme="dark"] .app-sidebar .nav-link:hover {
+    background-color: #252a36 !important;
+    color: #ffffff !important;
+}
+
+[data-bs-theme="dark"] .app-sidebar .nav-link.active {
+    background-color: rgba(245, 158, 11, 0.16) !important;
+    color: #fbbf24 !important;
+    font-weight: 600;
+}
+
+.app-sidebar .nav-icon {
+    color: #f59e0b !important;
+}
+
+.app-sidebar .nav-treeview .nav-link {
+    padding-left: 2.65rem !important;
+    font-size: 0.9rem;
+    position: relative;
+}
+
+.app-sidebar .nav-treeview .nav-link.active::before {
+    content: "";
+    position: absolute;
+    left: 1.5rem;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 4px;
+    height: 16px;
+    border-radius: 0 !important;
+    background-color: #f59e0b;
+}
+
+.app-global-loader {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(15, 23, 42, 0.52);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.22s ease, visibility 0.22s ease;
+    pointer-events: all;
+}
+
+.app-global-loader.is-hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.app-loader-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.85rem;
+    padding: 1.75rem 2.5rem;
+    border-radius: 0 !important;
+    background: #ffffff;
+    color: #1e293b;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(245, 158, 11, 0.25);
+    min-width: 190px;
+}
+
+[data-bs-theme="dark"] .app-loader-card {
+    background: #1e222d;
+    color: #f1f5f9;
+    border: 1px solid #33394d;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+}
+
+.app-loader-ring .spinner-border {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-width: 0.28em;
+}
+
+.app-loader-text {
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
 [data-bs-theme="dark"] .flatpickr-calendar {
     background: #1e222d !important;
     border: 1px solid #33394d !important;
@@ -136,9 +348,6 @@
     color: #f1f5f9 !important;
 }
 
-/* ============================================================
-   Tema Escuro - SweetAlert2
-   ============================================================ */
 [data-bs-theme="dark"] .swal2-popup {
     background: #1e222d !important;
     color: #e2e8f0 !important;

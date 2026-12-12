@@ -1,66 +1,59 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Repository;
 
-use App\Core\Db;
 use App\Model\Cliente;
 use App\Model\LogAuditor;
+use App\Sanitizer\Sanitizer;
 
-class ClienteRepository
+class ClienteRepository extends BaseRepository
 {
-    private $posto;
-    private $usuario;
-
-    public function __construct($posto, $usuario)
-    {
-        $this->posto   = $posto;
-        $this->usuario = $usuario;
-    }
-
     public function inserir(Cliente $cliente): ?int
     {
-        $con = Db::getConnection();
+        $sql = "
+            INSERT INTO tbl_cliente (cpf, nome, cep, endereco, bairro, numero, cidade, estado, posto)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            RETURNING cliente
+        ";
 
-        $cpf      = pg_escape_string($cliente->getCpf());
-        $nome     = pg_escape_string($cliente->getNome());
-        $cep      = pg_escape_string($cliente->getCep());
-        $endereco = pg_escape_string($cliente->getEndereco());
-        $bairro   = pg_escape_string($cliente->getBairro());
-        $numero   = pg_escape_string($cliente->getNumero());
-        $cidade   = pg_escape_string($cliente->getCidade());
-        $estado   = pg_escape_string($cliente->getEstado());
-        $posto    = $this->posto;
-        $usuario  = $this->usuario;
+        $params = [
+            $cliente->getCpf(),
+            $cliente->getNome(),
+            $cliente->getCep(),
+            $cliente->getEndereco(),
+            $cliente->getBairro(),
+            $cliente->getNumero(),
+            $cliente->getCidade(),
+            $cliente->getEstado(),
+            $this->posto,
+        ];
 
-        $sql = "INSERT INTO tbl_cliente (cpf, nome, cep, endereco, bairro, numero, cidade, estado, posto)
-                VALUES ('{$cpf}','{$nome}','{$cep}','{$endereco}','{$bairro}','{$numero}','{$cidade}','{$estado}',{$posto})
-                RETURNING cliente";
-
-        $res = pg_query($con, $sql);
-
-        if (!$res || pg_num_rows($res) === 0) {
+        $novoId = $this->fetchValue($sql, $params, 'cliente');
+        if ($novoId === null) {
             return null;
         }
 
-        $novoId = (int) pg_fetch_result($res, 0, 'cliente');
+        $novoId = (int) $novoId;
 
         LogAuditor::registrar(
             'tbl_cliente',
-            $novoId,
+            (string) $novoId,
             'insert',
             null,
             [
-                'cpf'      => $cpf,
-                'nome'     => $nome,
-                'cep'      => $cep,
-                'endereco' => $endereco,
-                'bairro'   => $bairro,
-                'numero'   => $numero,
-                'cidade'   => $cidade,
-                'estado'   => $estado
+                'cpf'      => $cliente->getCpf(),
+                'nome'     => $cliente->getNome(),
+                'cep'      => $cliente->getCep(),
+                'endereco' => $cliente->getEndereco(),
+                'bairro'   => $cliente->getBairro(),
+                'numero'   => $cliente->getNumero(),
+                'cidade'   => $cliente->getCidade(),
+                'estado'   => $cliente->getEstado(),
             ],
-            $usuario,
-            $posto
+            $this->usuario,
+            $this->posto
         );
 
         return $novoId;
@@ -68,111 +61,217 @@ class ClienteRepository
 
     public function atualizar(Cliente $cliente): bool
     {
-        $con = Db::getConnection();
+        $id = $cliente->getId();
 
-        $cliente_id  = pg_escape_string($cliente->getId());
-        $cpf         = pg_escape_string($cliente->getCpf());
-        $nome        = pg_escape_string($cliente->getNome());
-        $cep         = pg_escape_string($cliente->getCep());
-        $endereco    = pg_escape_string($cliente->getEndereco());
-        $bairro      = pg_escape_string($cliente->getBairro());
-        $numero      = pg_escape_string($cliente->getNumero());
-        $cidade      = pg_escape_string($cliente->getCidade());
-        $estado      = pg_escape_string($cliente->getEstado());
-        $posto       = $this->posto;
-        $usuario     = $this->usuario;
+        $sqlAntes = "
+            SELECT cpf, nome, cep, endereco, bairro, numero, cidade, estado
+            FROM tbl_cliente
+            WHERE cliente = $1 AND posto = $2
+        ";
+        $antes = $this->fetchOne($sqlAntes, [$id, $this->posto]);
 
-        $antes = null;
-        $sqlAntes = "SELECT cpf, nome, cep, endereco, bairro, numero, cidade, estado
-                     FROM tbl_cliente WHERE cliente = {$cliente_id} AND posto = {$posto}";
-        $resAntes = pg_query($con, $sqlAntes);
-        if (pg_num_rows($resAntes) > 0) {
-            $antes = pg_fetch_assoc($resAntes);
-        }
+        $sql = "
+            UPDATE tbl_cliente
+               SET nome = $1,
+                   cep = $2,
+                   endereco = $3,
+                   bairro = $4,
+                   numero = $5,
+                   cidade = $6,
+                   estado = $7
+             WHERE cliente = $8 AND posto = $9
+        ";
 
-        $sql = "UPDATE tbl_cliente
-                SET nome='{$nome}', cep='{$cep}', endereco='{$endereco}',
-                    bairro='{$bairro}', numero='{$numero}', cidade='{$cidade}', estado='{$estado}'
-                WHERE cliente = '{$cliente_id}' AND posto = {$posto}";
-        $res = pg_query($con, $sql);
+        $res = $this->execute($sql, [
+            $cliente->getNome(),
+            $cliente->getCep(),
+            $cliente->getEndereco(),
+            $cliente->getBairro(),
+            $cliente->getNumero(),
+            $cliente->getCidade(),
+            $cliente->getEstado(),
+            $id,
+            $this->posto,
+        ]);
 
         if ($res) {
             LogAuditor::registrar(
                 'tbl_cliente',
-                $cliente_id,
+                (string) $id,
                 'update',
                 $antes,
                 [
-                    'cpf'      => $cpf,
-                    'nome'     => $nome,
-                    'cep'      => $cep,
-                    'endereco' => $endereco,
-                    'bairro'   => $bairro,
-                    'numero'   => $numero,
-                    'cidade'   => $cidade,
-                    'estado'   => $estado
+                    'cpf'      => $cliente->getCpf(),
+                    'nome'     => $cliente->getNome(),
+                    'cep'      => $cliente->getCep(),
+                    'endereco' => $cliente->getEndereco(),
+                    'bairro'   => $cliente->getBairro(),
+                    'numero'   => $cliente->getNumero(),
+                    'cidade'   => $cliente->getCidade(),
+                    'estado'   => $cliente->getEstado(),
                 ],
-                $usuario,
-                $posto
+                $this->usuario,
+                $this->posto
             );
         }
 
-        return (bool) $res;
+        return $res !== false;
+    }
+
+    public function atualizarNomeCpf(int $clienteId, string $nome, string $cpf): bool
+    {
+        $sql = "UPDATE tbl_cliente SET nome = $1, cpf = $2 WHERE cliente = $3 AND posto = $4";
+        $res = $this->execute($sql, [$nome, $cpf, $clienteId, $this->posto]);
+        return $res !== false;
+    }
+
+    public function buscarPorCpfOuNome(string $cpf, string $nome): ?array
+    {
+        $sql = "
+            SELECT cliente, nome, cpf
+            FROM tbl_cliente
+            WHERE (cpf = $1 OR nome = $2) AND posto = $3
+            LIMIT 1
+        ";
+
+        return $this->fetchOne($sql, [$cpf, $nome, $this->posto]);
     }
 
     public function buscarPorCpf(string $cpf): ?Cliente
     {
-         $con = Db::getConnection();
-         $cpf = pg_escape_string(preg_replace('/[^0-9]/', '', $cpf));
+        $cpf = Sanitizer::onlyDigits($cpf);
 
-         $sql = "SELECT cliente, cpf, nome, cep, endereco, bairro, numero, cidade, estado
-                 FROM tbl_cliente
-                 WHERE trim(cpf) = trim('{$cpf}') AND posto = {$this->posto}";
+        $sql = "
+            SELECT cliente, cpf, nome, cep, endereco, bairro, numero, cidade, estado
+            FROM tbl_cliente
+            WHERE trim(cpf) = trim($1) AND posto = $2
+        ";
 
-         $res = pg_query($con, $sql);
-
-         if (!$res || pg_num_rows($res) === 0) {
-             return null;
-         }
-
-         return $this->tratar(pg_fetch_assoc($res));
+        $row = $this->fetchOne($sql, [$cpf, $this->posto]);
+        return $row ? $this->tratar($row) : null;
     }
 
     public function buscarPorId(int $id): ?Cliente
     {
-        $con = Db::getConnection();
+        $sql = "
+            SELECT cliente, cpf, nome, cep, endereco, bairro, numero, cidade, estado
+            FROM tbl_cliente
+            WHERE cliente = $1 AND posto = $2
+        ";
 
-        $sql = "SELECT cliente, cpf, nome, cep, endereco, bairro, numero, cidade, estado
-                FROM tbl_cliente
-                WHERE cliente = {$id} AND posto = {$this->posto}";
-
-        $res = pg_query($con, $sql);
-
-        if (!$res || pg_num_rows($res) === 0) {
-            return null;
-        }
-
-        return $this->tratar(pg_fetch_assoc($res));
+        $row = $this->fetchOne($sql, [$id, $this->posto]);
+        return $row ? $this->tratar($row) : null;
     }
 
     public function listarTodos(): array
     {
-        $con = Db::getConnection();
+        $sql = "
+            SELECT cliente, cpf, nome, cep, endereco, bairro, numero, cidade, estado
+            FROM tbl_cliente
+            WHERE posto = $1
+            ORDER BY cpf ASC
+            LIMIT 500
+        ";
 
-        $sql = "SELECT cliente, cpf, nome, cep, endereco, bairro, numero, cidade, estado
-                FROM tbl_cliente
-                WHERE posto = {$this->posto}
-                ORDER BY cpf ASC
-                LIMIT 500
-            ";
-        $res = pg_query($con, $sql);
+        $rows     = $this->fetchAll($sql, [$this->posto]);
         $clientes = [];
 
-        while ($row = pg_fetch_assoc($res)) {
+        foreach ($rows as $row) {
             $clientes[] = $this->tratar($row)->toArray();
         }
 
         return $clientes;
+    }
+
+    public function autocompleteClientes(string $termo): array
+    {
+        $sql = "
+            SELECT nome, cpf, cep, endereco, bairro, numero, cidade, estado
+            FROM tbl_cliente
+            WHERE cep IS NOT NULL
+              AND nome ILIKE $1
+              AND posto = $2
+            ORDER BY nome
+            LIMIT 20
+        ";
+
+        $rows      = $this->fetchAll($sql, ['%' . trim($termo) . '%', $this->posto]);
+        $sugestoes = [];
+
+        foreach ($rows as $row) {
+            $sugestoes[] = [
+                'label'    => $row['nome'] . ' (' . $row['cpf'] . ')',
+                'value'    => $row['nome'],
+                'cpf'      => $row['cpf'],
+                'cep'      => $row['cep'],
+                'endereco' => $row['endereco'],
+                'bairro'   => $row['bairro'],
+                'numero'   => $row['numero'],
+                'cidade'   => $row['cidade'],
+                'estado'   => $row['estado'],
+            ];
+        }
+
+        return $sugestoes;
+    }
+
+    public function relatorio(array $filtros, bool $limit): array
+    {
+        $dataInicio = Sanitizer::date($filtros['dataInicio'] ?? '') ?? '';
+        $dataFim    = Sanitizer::date($filtros['dataFim'] ?? '') ?? '';
+        $cpf        = trim((string) ($filtros['cpf'] ?? ''));
+        $nome       = trim((string) ($filtros['nome'] ?? ''));
+        $clienteOs  = ($filtros['cliente_os'] ?? '') === 'on' || ($filtros['cliente_os'] ?? '') === '1' || ($filtros['cliente_os'] ?? '') === 'true';
+
+        $params = [$this->posto, $dataInicio, $dataFim];
+        $cond   = ' AND tbl_cliente.data_input::date BETWEEN $2 AND $3 ';
+
+        if ($cpf !== '') {
+            $params[] = '%' . $cpf . '%';
+            $cond    .= ' AND tbl_cliente.cpf ILIKE $' . count($params);
+        }
+
+        if ($nome !== '') {
+            $params[] = '%' . $nome . '%';
+            $cond    .= ' AND tbl_cliente.nome ILIKE $' . count($params);
+        }
+
+        $condPri   = $clienteOs ? ' AND os_cliente.oss IS NOT NULL ' : '';
+        $condLimit = $limit ? ' LIMIT 500 ' : '';
+
+        $sql = "
+            WITH clientes_filtrados AS (
+                SELECT tbl_cliente.cliente,
+                       tbl_cliente.nome,
+                       tbl_cliente.cpf,
+                       tbl_cliente.cep,
+                       tbl_cliente.endereco,
+                       tbl_cliente.bairro,
+                       tbl_cliente.numero,
+                       tbl_cliente.cidade,
+                       tbl_cliente.estado,
+                       to_char(tbl_cliente.data_input, 'DD/MM/YYYY') AS data_cadastro
+                FROM tbl_cliente
+                WHERE tbl_cliente.posto = $1
+                {$cond}
+            ),
+            os_cliente AS (
+                SELECT tbl_os.cliente,
+                       string_agg(tbl_os.os::text, ', ' ORDER BY tbl_os.os) AS oss
+                FROM tbl_os
+                WHERE tbl_os.posto = $1
+                GROUP BY tbl_os.cliente
+            )
+            SELECT clientes_filtrados.*, os_cliente.oss
+            FROM clientes_filtrados
+            LEFT JOIN os_cliente ON os_cliente.cliente = clientes_filtrados.cliente
+            WHERE 1 = 1
+            {$condPri}
+            ORDER BY clientes_filtrados.nome
+            {$condLimit}
+        ";
+
+        return $this->fetchAll($sql, $params);
     }
 
     private function tratar(array $row): Cliente
@@ -188,141 +287,5 @@ class ClienteRepository
             'cidade'   => $row['cidade']   ?? '',
             'estado'   => $row['estado']   ?? '',
         ], $this->posto);
-    }
-
-    public function autocompleteClientes($termo)
-    {
-        $con = Db::getConnection();
-        $termo = pg_escape_string($termo);
-
-        $sql = "SELECT nome,
-                       cpf,
-                       cep,
-                       endereco,
-                       bairro,
-                       numero,
-                       cidade,
-                       estado
-                FROM tbl_cliente
-                WHERE cep IS NOT NULL
-                AND nome ILIKE '%{$termo}%'
-                AND posto = {$this->posto}
-                ORDER BY nome LIMIT 20
-             ";
-        $res = pg_query($con, $sql);
-
-        $sugestoes = [];
-        while ($row = pg_fetch_assoc($res)) {
-            $sugestoes[] = [
-                'label' => $row['nome'] . " (" . $row['cpf'] . ")",
-                'value' => $row['nome'],
-                'cpf'   => $row['cpf'],
-                'cep'   => $row['cep'],
-                'endereco'  => $row['endereco'],
-                'bairro'    => $row['bairro'],
-                'numero'    => $row['numero'],
-                'cidade'    => $row['cidade'],
-                'estado'    => $row['estado'],
-            ];
-        }
-        return $sugestoes;
-    }
-
-    public function relatorio(array $filtros, bool $limit)
-    {
-        $con = Db::getConnection();
-        $posto = intval($this->posto);
-
-        $dataInicio = $filtros['dataInicio'] ?? '';
-        $dataFim    = $filtros['dataFim'] ?? '';
-        $cpf        = pg_escape_string($con, trim($filtros['cpf'] ?? ''));
-        $nome       = pg_escape_string($con, trim($filtros['nome'] ?? ''));
-        $clienteOs  = $filtros['cliente_os'] ?? null;
-
-        if (empty($dataInicio) || empty($dataFim)) {
-            return ['status' => 'alert', 'message' => "A data é obrigatória para consulta"];
-        }
-
-        $dataInicio = pg_escape_string($con, $dataInicio);
-        $dataFim    = pg_escape_string($con, $dataFim);
-
-        $cond = " AND tbl_cliente.data_input::date BETWEEN '{$dataInicio}' AND '{$dataFim}' ";
-
-        if ($cpf !== '') {
-            $cond .= " AND tbl_cliente.cpf ILIKE '%{$cpf}%' ";
-        }
-        if ($nome !== '') {
-            $cond .= " AND tbl_cliente.nome ILIKE '%{$nome}%' ";
-        }
-
-        $condPri = "";
-        if ($clienteOs === 'on') {
-            $condPri = " AND os_cliente.oss IS NOT NULL ";
-        }
-
-        $cond_limit = "";
-        if ($limit == true) {
-            $cond_limit = "LIMIT 500";
-        }
-
-        $sql = "WITH clientes_filtrados AS (
-                     SELECT tbl_cliente.cliente,
-                            tbl_cliente.nome,
-                            tbl_cliente.cpf,
-                            tbl_cliente.cep,
-                            tbl_cliente.endereco,
-                            tbl_cliente.bairro,
-                            tbl_cliente.numero,
-                            tbl_cliente.cidade,
-                            tbl_cliente.estado,
-                            to_char(tbl_cliente.data_input, 'DD/MM/YYYY') AS data_cadastro
-                     FROM tbl_cliente
-                     WHERE tbl_cliente.posto = {$posto}
-                     {$cond}
-            ),
-            os_cliente AS (
-                SELECT tbl_os.cliente,
-                       string_agg(tbl_os.os::text, ', ' ORDER BY tbl_os.os) AS oss
-                FROM tbl_os
-                WHERE tbl_os.posto = {$posto}
-                GROUP BY tbl_os.cliente
-            )
-            SELECT clientes_filtrados.*, os_cliente.oss
-            FROM clientes_filtrados
-            LEFT JOIN os_cliente ON os_cliente.cliente = clientes_filtrados.cliente
-            WHERE 1=1
-            {$condPri}
-            ORDER BY clientes_filtrados.nome
-            {$cond_limit}
-        ";
-
-        $res = pg_query($con, $sql);
-
-        if (!$res) {
-            return ['status' => 'error', 'message' => "Erro ao consultar relatório."];
-        }
-
-        if (pg_num_rows($res) === 0) {
-            return ['status' => 'alert', 'message' => "Nenhum cliente encontrado"];
-        }
-
-        $clientes = [];
-        while ($row = pg_fetch_assoc($res)) {
-            $clientes[] = [
-                'cliente'       => $row['cliente'],
-                'nome'          => $row['nome'],
-                'cpf'           => $row['cpf'],
-                'cep'           => $row['cep'],
-                'endereco'      => $row['endereco'],
-                'bairro'        => $row['bairro'],
-                'numero'        => $row['numero'],
-                'cidade'        => $row['cidade'],
-                'estado'        => $row['estado'],
-                'data_cadastro' => $row['data_cadastro'],
-                'oss'           => $row['oss'],
-            ];
-        }
-
-        return $clientes;
     }
 }

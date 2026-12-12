@@ -4,55 +4,171 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
-use App\Core\Db;
+use App\Model\Produto;
+use App\Model\LogAuditor;
 
-class ProdutoRepository
+class ProdutoRepository extends BaseRepository
 {
-    public static function buscarPorId($produto, $posto): ?array
+    public function inserir(Produto $produto): ?int
     {
-        $con = Db::getConnection();
-        $produto = (int) $produto;
-        $posto = (int) $posto;
+        $ativo = $produto->isAtivo() ? 't' : 'f';
 
-        $sql = "SELECT produto, codigo, descricao, ativo FROM tbl_produto WHERE produto = {$produto} AND posto = {$posto}";
-        $res = pg_query($con, $sql);
+        $sql = "
+            INSERT INTO tbl_produto (codigo, descricao, ativo, posto)
+            VALUES ($1, $2, $3, $4)
+            RETURNING produto
+        ";
 
-        return pg_num_rows($res) > 0 ? pg_fetch_assoc($res) : null;
+        $novoId = $this->fetchValue($sql, [
+            $produto->getCodigo(),
+            $produto->getDescricao(),
+            $ativo,
+            $this->posto,
+        ], 'produto');
+
+        if ($novoId === null) {
+            return null;
+        }
+
+        $novoId = (int) $novoId;
+
+        LogAuditor::registrar(
+            'tbl_produto',
+            (string) $novoId,
+            'insert',
+            null,
+            [
+                'codigo'    => $produto->getCodigo(),
+                'descricao' => $produto->getDescricao(),
+                'ativo'     => $ativo,
+            ],
+            $this->usuario,
+            $this->posto
+        );
+
+        return $novoId;
     }
 
-    public static function listarTodos($posto): array
+    public function atualizar(Produto $produto): bool
     {
-        $con = Db::getConnection();
-        $posto = (int) $posto;
+        $id    = $produto->getId();
+        $ativo = $produto->isAtivo() ? 't' : 'f';
 
-        $sql = "SELECT produto, codigo, descricao, ativo FROM tbl_produto WHERE posto = {$posto} ORDER BY codigo ASC LIMIT 500";
-        $res = pg_query($con, $sql);
+        $antes = $this->fetchOne(
+            "SELECT codigo, descricao, ativo FROM tbl_produto WHERE produto = $1 AND posto = $2",
+            [$id, $this->posto]
+        );
 
+        $sql = "
+            UPDATE tbl_produto
+               SET codigo = $1, descricao = $2, ativo = $3
+             WHERE produto = $4 AND posto = $5
+        ";
+
+        $res = $this->execute($sql, [
+            $produto->getCodigo(),
+            $produto->getDescricao(),
+            $ativo,
+            $id,
+            $this->posto,
+        ]);
+
+        if ($res) {
+            LogAuditor::registrar(
+                'tbl_produto',
+                (string) $id,
+                'update',
+                $antes,
+                [
+                    'codigo'    => $produto->getCodigo(),
+                    'descricao' => $produto->getDescricao(),
+                    'ativo'     => $ativo,
+                ],
+                $this->usuario,
+                $this->posto
+            );
+        }
+
+        return $res !== false;
+    }
+
+    public function excluir(int $id): bool
+    {
+        $sql = "DELETE FROM tbl_produto WHERE produto = $1 AND posto = $2";
+        $res = $this->execute($sql, [$id, $this->posto]);
+
+        return $res !== false && pg_affected_rows($res) > 0;
+    }
+
+    public function buscarPorId(int $id): ?Produto
+    {
+        $sql = "SELECT produto, codigo, descricao, ativo FROM tbl_produto WHERE produto = $1 AND posto = $2";
+        $row = $this->fetchOne($sql, [$id, $this->posto]);
+
+        return $row ? $this->tratar($row) : null;
+    }
+
+    public function buscarPorCodigo(string $codigo): ?Produto
+    {
+        $sql = "SELECT produto, codigo, descricao, ativo FROM tbl_produto WHERE codigo = $1 AND posto = $2";
+        $row = $this->fetchOne($sql, [$codigo, $this->posto]);
+
+        return $row ? $this->tratar($row) : null;
+    }
+
+    public function buscarPorCodigoEDescricao(string $codigo, string $descricao, ?int $excetoId = null): ?Produto
+    {
+        $params = [$codigo, $descricao, $this->posto];
+        $sql    = "
+            SELECT produto, codigo, descricao, ativo
+            FROM tbl_produto
+            WHERE codigo = $1 AND descricao = $2 AND posto = $3
+        ";
+
+        if ($excetoId !== null) {
+            $params[] = $excetoId;
+            $sql     .= ' AND produto <> $4';
+        }
+
+        $row = $this->fetchOne($sql, $params);
+        return $row ? $this->tratar($row) : null;
+    }
+
+    public function listarTodos(): array
+    {
+        $sql = "
+            SELECT produto, codigo, descricao, ativo
+            FROM tbl_produto
+            WHERE posto = $1
+            ORDER BY codigo ASC
+            LIMIT 500
+        ";
+
+        $rows  = $this->fetchAll($sql, [$this->posto]);
         $lista = [];
-        while ($row = pg_fetch_assoc($res)) {
-            $lista[] = $row;
+
+        foreach ($rows as $row) {
+            $lista[] = $this->tratar($row)->toArray();
         }
 
         return $lista;
     }
 
-    public static function autocomplete($termo, $posto): array
+    public function autocomplete(string $termo): array
     {
-        $con = Db::getConnection();
-        $termo = pg_escape_string($termo);
-        $posto = (int) $posto;
+        $sql = "
+            SELECT produto, codigo, descricao
+            FROM tbl_produto
+            WHERE posto = $1
+              AND (descricao ILIKE $2 OR codigo ILIKE $2)
+            ORDER BY descricao
+            LIMIT 20
+        ";
 
-        $sql = "SELECT produto, codigo, descricao
-                FROM tbl_produto
-                WHERE posto = {$posto}
-                AND (descricao ILIKE '%{$termo}%' OR codigo ILIKE '%{$termo}%')
-                ORDER BY descricao
-                LIMIT 20";
-
-        $res = pg_query($con, $sql);
+        $rows      = $this->fetchAll($sql, [$this->posto, '%' . trim($termo) . '%']);
         $sugestoes = [];
 
-        while ($row = pg_fetch_assoc($res)) {
+        foreach ($rows as $row) {
             $sugestoes[] = [
                 'label'   => $row['descricao'] . ' (' . $row['codigo'] . ')',
                 'value'   => $row['descricao'],
@@ -64,20 +180,51 @@ class ProdutoRepository
         return $sugestoes;
     }
 
-    public static function produtoTemEstoque($produto, $posto): bool
+    public function buscarLupa(string $tipo = 'descricao', string $termo = '', bool $somenteAtivos = false): array
     {
-        $con = Db::getConnection();
-        $produto = (int) $produto;
-        $posto = (int) $posto;
+        $coluna = $tipo === 'codigo' ? 'codigo' : 'descricao';
+        $params = [$this->posto];
+        $conds  = ['posto = $1'];
 
-        $sql = "SELECT qtde FROM tbl_estoque WHERE produto = {$produto} AND posto = {$posto}";
-        $res = pg_query($con, $sql);
-
-        if (pg_num_rows($res) > 0) {
-            $row = pg_fetch_assoc($res);
-            return (float) $row['qtde'] > 0;
+        if ($somenteAtivos) {
+            $conds[] = 'ativo IS TRUE';
         }
 
-        return false;
+        $termo = trim($termo);
+        if ($termo !== '') {
+            $params[] = '%' . $termo . '%';
+            $conds[]  = "{$coluna} ILIKE $" . count($params);
+        }
+
+        $sql = "
+            SELECT produto, codigo, descricao, ativo
+            FROM tbl_produto
+            WHERE " . implode(' AND ', $conds) . "
+            ORDER BY descricao ASC
+            LIMIT 100
+        ";
+
+        return $this->fetchAll($sql, $params);
+    }
+
+    public function produtoTemEstoque(int $produto): bool
+    {
+        $qtde = $this->fetchValue(
+            "SELECT qtde FROM tbl_estoque WHERE produto = $1 AND posto = $2",
+            [$produto, $this->posto],
+            'qtde'
+        );
+
+        return $qtde !== null && (float) $qtde > 0;
+    }
+
+    private function tratar(array $row): Produto
+    {
+        return new Produto([
+            'produto'   => $row['produto']   ?? null,
+            'codigo'    => $row['codigo']    ?? '',
+            'descricao' => $row['descricao'] ?? '',
+            'ativo'     => ($row['ativo'] === 't' || $row['ativo'] === true) ? 't' : 'f',
+        ], $this->posto);
     }
 }

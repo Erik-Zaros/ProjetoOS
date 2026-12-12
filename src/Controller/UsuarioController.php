@@ -10,25 +10,31 @@ class UsuarioController
 {
     public static function cadastrar(array $dados): array
     {
-        $service = new UsuarioService();
-        return $service->cadastrar($dados);
+        return (new UsuarioService())->cadastrar($dados);
     }
 
     public static function editar(array $dados): array
     {
-        $service = new UsuarioService();
-        return $service->atualizar($dados);
+        return (new UsuarioService())->atualizar($dados);
     }
 
-    public static function buscar(int $usuarioId): ?array
+    public static function excluir(int $usuarioId): array
     {
-        $service = new UsuarioService();
-        return $service->buscarPorId($usuarioId);
+        return (new UsuarioService())->excluir($usuarioId);
+    }
+
+    public static function buscar(int $usuarioId): array
+    {
+        return (new UsuarioService())->buscarPorId($usuarioId);
     }
 
     public static function listar(): array
     {
-        $service = new UsuarioService();
-        return $service->listarTodos();
+        return (new UsuarioService())->listarTodos();
+    }
+
+    public static function listarModulosPosto(): array
+    {
+        return (new UsuarioService())->listarModulosPosto();
     }
 }

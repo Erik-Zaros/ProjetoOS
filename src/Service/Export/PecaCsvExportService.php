@@ -6,45 +6,45 @@ use App\Core\Db;
 
 class PecaCsvExportService
 {
-    public function gerar($posto)
+    public function headers(): array
     {
-        $con = Db::getConnection();
-        $posto = intval($posto);
+        return ['Código Peça', 'Descrição Peça', 'Status Peça', 'Data Cadastro'];
+    }
 
-        $sqlVerifica = "SELECT COUNT(1) AS peca FROM tbl_peca WHERE posto = {$posto}";
-        $resVerifica = pg_query($con, $sqlVerifica);
+    public function temRegistros(int $posto): bool
+    {
+        $res = Db::execute('SELECT 1 FROM tbl_peca WHERE posto = $1 LIMIT 1', [$posto]);
+        return $res !== false && pg_num_rows($res) > 0;
+    }
 
-        if (pg_num_rows($resVerifica) === 0) {
-            header("Location: ../../view/peca.php?alerta=true");exit;
+    public function linhas(int $posto): iterable
+    {
+        $res = Db::execute("
+            SELECT codigo,
+                   descricao,
+                   CASE WHEN ativo IS TRUE THEN 'Ativo' ELSE 'Inativo' END AS ativo,
+                   to_char(data_input, 'DD/MM/YYYY') AS data_input
+            FROM tbl_peca
+            WHERE posto = $1
+            ORDER BY codigo ASC
+        ", [$posto]);
+
+        if ($res === false) {
+            throw new \RuntimeException('Erro ao consultar peças.');
         }
 
-        $sql = " SELECT tbl_peca.codigo,
-                        tbl_peca.descricao,
-                        CASE WHEN tbl_peca.ativo IS TRUE
-                             THEN 'Ativo'
-                             ELSE 'Inativo'
-                        END AS ativo,
-                        to_char(tbl_peca.data_input, 'DD/MM/YYYY') AS data_input
-                    FROM tbl_peca
-                    WHERE posto = $posto
-                    ORDER BY codigo ASC
-                ";
-        $res = pg_query($con, $sql);
+        return $this->iterar($res);
+    }
 
-        header('Content-Type: text/csv; charset=UTF-8');
-        header('Content-Disposition: attachment; filename=relatorio_peca.csv');
-
-        $output = fopen('php://output', 'w');
-
-        $cabecalho = ['Código Peça', 'Descrição Peça', 'Status Peça', 'Data Cadastro'];
-        fputcsv($output, $cabecalho, ';');
-
+    private function iterar($res): \Generator
+    {
         while ($row = pg_fetch_assoc($res)) {
-
-            fputcsv($output, [$row['codigo'], $row['descricao'], $row['ativo'], $row['data_input']], ';');
+            yield [
+                $row['codigo'],
+                $row['descricao'],
+                $row['ativo'],
+                $row['data_input'],
+            ];
         }
-
-        fclose($output);
-        exit;
     }
 }

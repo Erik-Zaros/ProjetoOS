@@ -8,7 +8,7 @@ use App\Service\CepService;
 
 class CepController
 {
-    public static function buscar(string $cep)
+    public static function buscar(string $cep): array
     {
         return CepService::buscar($cep);
     }

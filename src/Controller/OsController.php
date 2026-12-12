@@ -4,57 +4,86 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Model\Os;
-use App\Repository\OsRepository;
+use App\Service\OsService;
+use App\Service\Export\CsvExporter;
+use App\Service\Export\OsCsvExportService;
 
 class OsController
 {
-    public static function cadastrar($dados, $posto)
+    public static function cadastrar(array $dados): array
     {
-        $os = new Os($dados, $posto);
-        return $os->salvar();
+        return (new OsService())->cadastrar($dados);
     }
 
-    public static function editar($dados, $posto)
+    public static function editar(array $dados): array
     {
-        $os = new Os($dados, $posto);
-        return $os->editar();
+        return (new OsService())->atualizar($dados);
     }
 
-    public static function buscar($os, $posto)
+    public static function buscar(int $os): array
     {
-        $resultado = new OsRepository($posto);
-        return $resultado->buscarPorId($os);
+        return (new OsService())->buscarPorId($os);
     }
 
-    public static function listar($posto)
+    public static function listar(): array
     {
-        $resultado = new OsRepository($posto);
-        return $resultado->listarTodos();
+        return (new OsService())->listarTodos();
     }
 
-    public static function filtrar(array $filtros, $posto)
+    public static function filtrar(array $filtros): array
     {
-        $resultado = new OsRepository($posto);
-        return $resultado->filtrarOrdens($filtros);
+        return (new OsService())->filtrar($filtros);
     }
 
-    public static function finalizar($os, $posto)
+    public static function painelTecnico(array $filtros = []): array
     {
-        $resultado = new OsRepository($posto);
-        return $resultado->finalizar($os);
+        return (new OsService())->painelTecnico($filtros);
     }
 
-    public static function cancelar($os, $posto)
+    public static function consertar(int $os): array
     {
-        $resultado = new OsRepository($posto);
-        return $resultado->cancelar($os);
+        return (new OsService())->consertar($os);
     }
 
-    public static function osPress($os, $posto)
+    public static function finalizar(int $os): array
     {
-        $resultado = new OsRepository($posto);
-        $resultado = $resultado->os_press($os);
-        return $resultado ?: ['error' => 'Ordem de Serviço não encontrada.'];
+        return (new OsService())->finalizar($os);
+    }
+
+    public static function cancelar(int $os): array
+    {
+        return (new OsService())->cancelar($os);
+    }
+
+    public static function osPress(int $os): array
+    {
+        return (new OsService())->osPress($os);
+    }
+
+    public static function listarStatus(): array
+    {
+        return (new OsService())->listarStatus();
+    }
+
+    public static function exportarListagemCsv(int $posto): void
+    {
+        $service = new OsCsvExportService();
+
+        try {
+            if (!$service->temRegistros($posto)) {
+                header('Location: ../../view/consulta_os?alerta=true');
+                exit;
+            }
+
+            $linhas = $service->linhas($posto);
+        } catch (\Throwable $e) {
+            error_log($e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+            http_response_code(500);
+            header('Content-Type: text/plain; charset=UTF-8');
+            echo 'Não foi possível gerar o arquivo.';
+            return;
+        }
+
+        (new CsvExporter())->stream('Relatorio_OS.csv', $service->headers(), $linhas);
     }
 }

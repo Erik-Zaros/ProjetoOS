@@ -11,7 +11,6 @@ class Db
     public static function getConnection()
     {
         if (!self::$con) {
-
             $dotenv = Dotenv::createImmutable(__DIR__ . '/../../');
             $dotenv->load();
 
@@ -30,5 +29,16 @@ class Db
         }
 
         return self::$con;
+    }
+
+    public static function execute(string $sql, array $params = [])
+    {
+        $con = self::getConnection();
+        $stmt = @pg_prepare($con, '', $sql);
+        if (!$stmt) {
+            return false;
+        }
+
+        return @pg_execute($con, '', $params);
     }
 }

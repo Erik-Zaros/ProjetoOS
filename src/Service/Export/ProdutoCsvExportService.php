@@ -6,47 +6,45 @@ use App\Core\Db;
 
 class ProdutoCsvExportService
 {
-    public function gerar($posto)
+    public function headers(): array
     {
-        $con = Db::getConnection();
-        $posto = intval($posto);
+        return ['Código Produto', 'Descrição Produto', 'Status Produto', 'Data Cadastro'];
+    }
 
-        $sqlVerifica = "SELECT COUNT(1) AS produto FROM tbl_produto WHERE posto = {$posto}";
-        $resVerifica = pg_query($con, $sqlVerifica);
+    public function temRegistros(int $posto): bool
+    {
+        $res = Db::execute('SELECT 1 FROM tbl_produto WHERE posto = $1 LIMIT 1', [$posto]);
+        return $res !== false && pg_num_rows($res) > 0;
+    }
 
-        if (pg_num_rows($resVerifica) === 0) {
-            header("Location: ../../view/produto.php?alerta=true");exit;
+    public function linhas(int $posto): iterable
+    {
+        $res = Db::execute("
+            SELECT codigo,
+                   descricao,
+                   CASE WHEN ativo IS TRUE THEN 'Ativo' ELSE 'Inativo' END AS ativo,
+                   to_char(data_input, 'DD/MM/YYYY') AS data_input
+            FROM tbl_produto
+            WHERE posto = $1
+            ORDER BY codigo ASC
+        ", [$posto]);
 
+        if ($res === false) {
+            throw new \RuntimeException('Erro ao consultar produtos.');
         }
 
-        $sql = " SELECT tbl_produto.codigo,
-                        tbl_produto.descricao,
-                        CASE WHEN tbl_produto.ativo IS TRUE
-                             THEN 'Ativo'
-                             ELSE 'Inativo'
-                        END AS ativo,
-                        to_char(tbl_produto.data_input, 'DD/MM/YYYY') AS data_input
-                    FROM tbl_produto
-                    WHERE posto = $posto
-                    ORDER BY codigo ASC
-                ";
-        $res = pg_query($con, $sql);
+        return $this->iterar($res);
+    }
 
-
-        header('Content-Type: text/csv; charset=UTF-8');
-        header('Content-Disposition: attachment; filename=relatorio_produto.csv');
-
-        $output = fopen('php://output', 'w');
-
-        $cabecalho = ['Código Produto', 'Descrição Produto', 'Status Produto', 'Data Cadastro'];
-        fputcsv($output, $cabecalho, ';');
-
+    private function iterar($res): \Generator
+    {
         while ($row = pg_fetch_assoc($res)) {
-
-            fputcsv($output, [$row['codigo'], $row['descricao'], $row['ativo'], $row['data_input']], ';');
+            yield [
+                $row['codigo'],
+                $row['descricao'],
+                $row['ativo'],
+                $row['data_input'],
+            ];
         }
-
-        fclose($output);
-        exit;
     }
 }

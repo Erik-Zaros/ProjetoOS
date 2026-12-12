@@ -6,49 +6,45 @@ use App\Core\Db;
 
 class ServicoRealizadoCsvExportService
 {
-    public function gerar($posto)
+    public function headers(): array
     {
-        $con = Db::getConnection();
-        $posto = intval($posto);
+        return ['Descrição', 'Status', 'Usa Estoque', 'Data Cadastro'];
+    }
 
-        $sqlVerifica = "SELECT COUNT(1) AS servico_realizado FROM tbl_servico_realizado WHERE posto = {$posto}";
-        $resVerifica = pg_query($con, $sqlVerifica);
+    public function temRegistros(int $posto): bool
+    {
+        $res = Db::execute('SELECT 1 FROM tbl_servico_realizado WHERE posto = $1 LIMIT 1', [$posto]);
+        return $res !== false && pg_num_rows($res) > 0;
+    }
 
-        if (pg_num_rows($resVerifica) === 0) {
-            header("Location: ../../view/servico_realizado?alerta=true");exit;
+    public function linhas(int $posto): iterable
+    {
+        $res = Db::execute("
+            SELECT descricao,
+                   CASE WHEN ativo IS TRUE THEN 'Ativo' ELSE 'Inativo' END AS ativo,
+                   CASE WHEN usa_estoque IS TRUE THEN 'Sim' ELSE 'Não' END AS usa_estoque,
+                   to_char(data_input, 'DD/MM/YYYY') AS data_input
+            FROM tbl_servico_realizado
+            WHERE posto = $1
+            ORDER BY descricao ASC
+        ", [$posto]);
+
+        if ($res === false) {
+            throw new \RuntimeException('Erro ao consultar serviços realizados.');
         }
 
-        $sql = " SELECT tbl_servico_realizado.descricao,
-                        CASE WHEN tbl_servico_realizado.ativo IS TRUE
-                             THEN 'Ativo'
-                             ELSE 'Inativo'
-                        END AS ativo,
-                        CASE WHEN tbl_servico_realizado.usa_estoque IS TRUE
-                             THEN 'Sim'
-                             ELSE 'Não'
-                        END AS usa_estoque,
-                        to_char(tbl_servico_realizado.data_input, 'DD/MM/YYYY') AS data_input
-                    FROM tbl_servico_realizado
-                    WHERE posto = $posto
-                    ORDER BY descricao ASC
-                ";
-        $res = pg_query($con, $sql);
+        return $this->iterar($res);
+    }
 
-
-        header('Content-Type: text/csv; charset=UTF-8');
-        header('Content-Disposition: attachment; filename=servico_realizado.csv');
-
-        $output = fopen('php://output', 'w');
-
-        $cabecalho = ['Descrição', 'Status', 'Usa Estoque', 'Data Cadastro'];
-        fputcsv($output, $cabecalho, ';');
-
+    private function iterar($res): \Generator
+    {
         while ($row = pg_fetch_assoc($res)) {
-
-            fputcsv($output, [$row['descricao'], $row['ativo'], $row['usa_estoque'], $row['data_input']], ';');
+            yield [
+                $row['descricao'],
+                $row['ativo'],
+                $row['usa_estoque'],
+                $row['data_input'],
+            ];
         }
-
-        fclose($output);
-        exit;
     }
 }

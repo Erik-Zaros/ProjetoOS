@@ -4,31 +4,51 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Model\TipoAtendimento;
-use App\Repository\TipoAtendimentoRepository;
+use App\Service\TipoAtendimentoService;
+use App\Service\Export\CsvExporter;
+use App\Service\Export\TipoAtendimentoCsvExportService;
 
 class TipoAtendimentoController
 {
-    public static function cadastrar($dados, $posto)
+    public static function cadastrar(array $dados): array
     {
-        $tipo = new TipoAtendimento($dados, $posto);
-        return $tipo->salvar();
+        return (new TipoAtendimentoService())->cadastrar($dados);
     }
 
-    public static function editar($dados, $posto)
+    public static function editar(array $dados): array
     {
-        $tipo = new TipoAtendimento($dados, $posto);
-        return $tipo->atualizar();
+        return (new TipoAtendimentoService())->atualizar($dados);
     }
 
-    public static function buscar($tipoAtendimento, $posto)
+    public static function buscar(int $tipoAtendimento): array
     {
-        $resultado = TipoAtendimentoRepository::buscarPorId($tipoAtendimento, $posto);
-        return $resultado ?: ['success' => false, 'error' => 'Tipo de Atendimento não encontrado.'];
+        return (new TipoAtendimentoService())->buscarPorId($tipoAtendimento);
     }
 
-    public static function listar($posto)
+    public static function listar(): array
     {
-        return TipoAtendimentoRepository::listarTodos($posto);
+        return (new TipoAtendimentoService())->listarTodos();
+    }
+
+    public static function exportarListagemCsv(int $posto): void
+    {
+        $service = new TipoAtendimentoCsvExportService();
+
+        try {
+            if (!$service->temRegistros($posto)) {
+                header('Location: ../../view/tipo_atendimento?alerta=true');
+                exit;
+            }
+
+            $linhas = $service->linhas($posto);
+        } catch (\Throwable $e) {
+            error_log($e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+            http_response_code(500);
+            header('Content-Type: text/plain; charset=UTF-8');
+            echo 'Não foi possível gerar o arquivo.';
+            return;
+        }
+
+        (new CsvExporter())->stream('relatorio_tipo_atendimento.csv', $service->headers(), $linhas);
     }
 }

@@ -1,55 +1,66 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Repository;
 
-use App\Core\Db;
 use App\Model\Usuario;
 use App\Model\LogAuditor;
 
-class UsuarioRepository
+class UsuarioRepository extends BaseRepository
 {
-    private $posto;
-    private $usuario_logado;
-
-    public function __construct($posto, $usuario_logado)
-    {
-        $this->posto = $posto;
-        $this->usuario_logado = $usuario_logado;
-    }
-
     public function inserir(Usuario $usuario): ?int
     {
-        $con = Db::getConnection();
+        $senhaHash  = password_hash((string) $usuario->getSenha(), PASSWORD_DEFAULT);
+        $ativo      = $usuario->isAtivo() ? 't' : 'f';
+        $tecnico    = $usuario->isTecnico() ? 't' : 'f';
+        $master     = $usuario->isMaster() ? 't' : 'f';
+        $financeiro = $usuario->isFinanceiro() ? 't' : 'f';
+        $gerente    = $usuario->isGerente() ? 't' : 'f';
+        $modulos    = json_encode($usuario->getModulos(), JSON_UNESCAPED_UNICODE);
 
-        $login          = pg_escape_string($usuario->getLogin());
-        $nome           = pg_escape_string($usuario->getNome());
-        $senhaHash      = pg_escape_string(password_hash($usuario->getSenha(), PASSWORD_DEFAULT));
-        $ativo          = $usuario->isAtivo()   ? 't' : 'f';
-        $tecnico        = $usuario->isTecnico() ? 't' : 'f';
-        $master         = $usuario->isMaster()  ? 't' : 'f';
-        $posto          = $this->posto;
-        $usuario_logado = $this->usuario_logado;
+        $sql = "
+            INSERT INTO tbl_usuario (login, nome, senha, ativo, tecnico, master, financeiro, gerente, modulos, posto)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10)
+            RETURNING usuario
+        ";
 
-        $sql = "INSERT INTO tbl_usuario (login, nome, senha, ativo, tecnico, master, posto)
-                VALUES ('{$login}', '{$nome}', '{$senhaHash}', '{$ativo}', '{$tecnico}', '{$master}', {$posto})
-                RETURNING usuario";
+        $novoId = $this->fetchValue($sql, [
+            $usuario->getLogin(),
+            $usuario->getNome(),
+            $senhaHash,
+            $ativo,
+            $tecnico,
+            $master,
+            $financeiro,
+            $gerente,
+            $modulos,
+            $this->posto,
+        ], 'usuario');
 
-        $res = pg_query($con, $sql);
-
-        if (!$res || pg_num_rows($res) === 0) {
+        if ($novoId === null) {
             return null;
         }
 
-        $novoId = (int) pg_fetch_result($res, 0, 'usuario');
+        $novoId = (int) $novoId;
 
         LogAuditor::registrar(
             'tbl_usuario',
-            $novoId,
+            (string) $novoId,
             'insert',
             null,
-            ['login' => $login, 'nome' => $nome, 'ativo' => $ativo, 'tecnico' => $tecnico, 'master' => $master],
-            $usuario_logado,
-            $posto
+            [
+                'login'      => $usuario->getLogin(),
+                'nome'       => $usuario->getNome(),
+                'ativo'      => $ativo,
+                'tecnico'    => $tecnico,
+                'master'     => $master,
+                'financeiro' => $financeiro,
+                'gerente'    => $gerente,
+                'modulos'    => $usuario->getModulos(),
+            ],
+            $this->usuario,
+            $this->posto
         );
 
         return $novoId;
@@ -57,108 +68,170 @@ class UsuarioRepository
 
     public function atualizar(Usuario $usuario): bool
     {
-        $con = Db::getConnection();
+        $usuarioId  = $usuario->getId();
+        $ativo      = $usuario->isAtivo() ? 't' : 'f';
+        $tecnico    = $usuario->isTecnico() ? 't' : 'f';
+        $master     = $usuario->isMaster() ? 't' : 'f';
+        $financeiro = $usuario->isFinanceiro() ? 't' : 'f';
+        $gerente    = $usuario->isGerente() ? 't' : 'f';
+        $modulos    = json_encode($usuario->getModulos(), JSON_UNESCAPED_UNICODE);
 
-        $usuarioId      = $usuario->getId();
-        $login          = pg_escape_string($usuario->getLogin());
-        $nome           = pg_escape_string($usuario->getNome());
-        $ativo          = $usuario->isAtivo()   ? 't' : 'f';
-        $tecnico        = $usuario->isTecnico() ? 't' : 'f';
-        $master         = $usuario->isMaster()  ? 't' : 'f';
-        $posto          = $this->posto;
-        $usuario_logado = $this->usuario_logado;
-
-        $antes = null;
-        $sqlAntes = "SELECT login, nome, ativo, tecnico, master
-                     FROM tbl_usuario WHERE usuario = {$usuarioId} AND posto = {$posto}";
-        $resAntes = pg_query($con, $sqlAntes);
-        if (pg_num_rows($resAntes) > 0) {
-            $antes = pg_fetch_assoc($resAntes);
-        }
+        $antes = $this->fetchOne(
+            "SELECT login, nome, ativo, tecnico, master, financeiro, gerente, modulos FROM tbl_usuario WHERE usuario = $1 AND posto = $2",
+            [$usuarioId, $this->posto]
+        );
 
         if ($usuario->getSenha() !== null) {
-            $senhaHash = pg_escape_string(password_hash($usuario->getSenha(), PASSWORD_DEFAULT));
-            $sql = "UPDATE tbl_usuario
-                    SET login = '{$login}', nome = '{$nome}', ativo = '{$ativo}',
-                        tecnico = '{$tecnico}', master = '{$master}', senha = '{$senhaHash}'
-                    WHERE usuario = {$usuarioId} AND posto = {$posto}";
+            $senhaHash = password_hash($usuario->getSenha(), PASSWORD_DEFAULT);
+            $sql       = "
+                UPDATE tbl_usuario
+                   SET login = $1, nome = $2, ativo = $3, tecnico = $4, master = $5,
+                       financeiro = $6, gerente = $7, modulos = $8::jsonb, senha = $9
+                 WHERE usuario = $10 AND posto = $11
+            ";
+            $params = [
+                $usuario->getLogin(),
+                $usuario->getNome(),
+                $ativo,
+                $tecnico,
+                $master,
+                $financeiro,
+                $gerente,
+                $modulos,
+                $senhaHash,
+                $usuarioId,
+                $this->posto,
+            ];
         } else {
-            $sql = "UPDATE tbl_usuario
-                    SET login = '{$login}', nome = '{$nome}', ativo = '{$ativo}',
-                        tecnico = '{$tecnico}', master = '{$master}'
-                    WHERE usuario = {$usuarioId} AND posto = {$posto}";
+            $sql = "
+                UPDATE tbl_usuario
+                   SET login = $1, nome = $2, ativo = $3, tecnico = $4, master = $5,
+                       financeiro = $6, gerente = $7, modulos = $8::jsonb
+                 WHERE usuario = $9 AND posto = $10
+            ";
+            $params = [
+                $usuario->getLogin(),
+                $usuario->getNome(),
+                $ativo,
+                $tecnico,
+                $master,
+                $financeiro,
+                $gerente,
+                $modulos,
+                $usuarioId,
+                $this->posto,
+            ];
         }
 
-        $res = pg_query($con, $sql);
+        $res = $this->execute($sql, $params);
 
         if ($res) {
             LogAuditor::registrar(
                 'tbl_usuario',
-                $usuarioId,
+                (string) $usuarioId,
                 'update',
                 $antes,
-                ['login' => $login, 'nome' => $nome, 'ativo' => $ativo, 'tecnico' => $tecnico, 'master' => $master],
-                $usuario_logado,
-                $posto
+                [
+                    'login'      => $usuario->getLogin(),
+                    'nome'       => $usuario->getNome(),
+                    'ativo'      => $ativo,
+                    'tecnico'    => $tecnico,
+                    'master'     => $master,
+                    'financeiro' => $financeiro,
+                    'gerente'    => $gerente,
+                    'modulos'    => $usuario->getModulos(),
+                ],
+                $this->usuario,
+                $this->posto
             );
         }
 
-        return (bool) $res;
+        return $res !== false;
+    }
+
+    public function excluir(int $id): bool
+    {
+        $antes = $this->fetchOne(
+            "SELECT login, nome, ativo, tecnico, master, financeiro, gerente FROM tbl_usuario WHERE usuario = $1 AND posto = $2",
+            [$id, $this->posto]
+        );
+
+        $sql = "DELETE FROM tbl_usuario WHERE usuario = $1 AND posto = $2";
+        $res = $this->execute($sql, [$id, $this->posto]);
+        $ok  = $res !== false && pg_affected_rows($res) > 0;
+
+        if ($ok) {
+            LogAuditor::registrar(
+                'tbl_usuario',
+                (string) $id,
+                'delete',
+                $antes,
+                null,
+                $this->usuario,
+                $this->posto
+            );
+        }
+
+        return $ok;
+    }
+
+    public function contarMastersAtivos(?int $excetoId = null): int
+    {
+        $params = [$this->posto];
+        $sql    = "SELECT COUNT(*) FROM tbl_usuario WHERE posto = $1 AND master IS TRUE AND ativo IS TRUE";
+
+        if ($excetoId !== null) {
+            $params[] = $excetoId;
+            $sql     .= ' AND usuario <> $2';
+        }
+
+        $val = $this->fetchValue($sql, $params, 0);
+        return $val !== null ? (int) $val : 0;
     }
 
     public function buscarPorId(int $id): ?Usuario
     {
-        $con = Db::getConnection();
+        $sql = "
+            SELECT usuario, login, nome, ativo, tecnico, master, financeiro, gerente, modulos
+            FROM tbl_usuario
+            WHERE usuario = $1 AND posto = $2
+        ";
 
-        $sql = "SELECT usuario, login, nome, ativo, tecnico, master
-                FROM tbl_usuario
-                WHERE usuario = {$id} AND posto = {$this->posto}";
-
-        $res = pg_query($con, $sql);
-
-        if (!$res || pg_num_rows($res) === 0) {
-            return null;
-        }
-
-        return $this->tratar(pg_fetch_assoc($res));
+        $row = $this->fetchOne($sql, [$id, $this->posto]);
+        return $row ? $this->tratar($row) : null;
     }
 
-    // uso interno: checagem de login duplicado no cadastro/edição
     public function buscarPorLogin(string $login, ?int $excetoId = null): ?Usuario
     {
-        $con = Db::getConnection();
-        $login = pg_escape_string($login);
-
-        $sql = "SELECT usuario, login, nome, ativo, tecnico, master
-                FROM tbl_usuario
-                WHERE login = '{$login}' AND posto = {$this->posto}";
+        $params = [$login, $this->posto];
+        $sql    = "
+            SELECT usuario, login, nome, ativo, tecnico, master, financeiro, gerente, modulos
+            FROM tbl_usuario
+            WHERE login = $1 AND posto = $2
+        ";
 
         if ($excetoId !== null) {
-            $sql .= " AND usuario <> {$excetoId}";
+            $params[] = $excetoId;
+            $sql     .= ' AND usuario <> $3';
         }
 
-        $res = pg_query($con, $sql);
-
-        if (!$res || pg_num_rows($res) === 0) {
-            return null;
-        }
-
-        return $this->tratar(pg_fetch_assoc($res));
+        $row = $this->fetchOne($sql, $params);
+        return $row ? $this->tratar($row) : null;
     }
 
     public function listarTodos(): array
     {
-        $con = Db::getConnection();
+        $sql = "
+            SELECT usuario, login, nome, ativo, tecnico, master, financeiro, gerente, modulos
+            FROM tbl_usuario
+            WHERE posto = $1
+            ORDER BY usuario ASC
+        ";
 
-        $sql = "SELECT usuario, login, nome, ativo, tecnico, master
-                FROM tbl_usuario
-                WHERE posto = {$this->posto}
-                ORDER BY usuario ASC";
-
-        $res = pg_query($con, $sql);
+        $rows     = $this->fetchAll($sql, [$this->posto]);
         $usuarios = [];
 
-        while ($row = pg_fetch_assoc($res)) {
+        foreach ($rows as $row) {
             $usuarios[] = $this->tratar($row)->toArray();
         }
 
@@ -168,12 +241,15 @@ class UsuarioRepository
     private function tratar(array $row): Usuario
     {
         return new Usuario([
-            'usuario' => $row['usuario'] ?? null,
-            'login'   => $row['login']   ?? '',
-            'nome'    => $row['nome']    ?? '',
-            'ativo'   => ($row['ativo']   === 't') ? 'on' : null,
-            'tecnico' => ($row['tecnico'] === 't') ? 'on' : null,
-            'master'  => ($row['master']  === 't') ? 'on' : null,
+            'usuario'    => $row['usuario']    ?? null,
+            'login'      => $row['login']      ?? '',
+            'nome'       => $row['nome']       ?? '',
+            'ativo'      => ($row['ativo']      === 't') ? 'on' : null,
+            'tecnico'    => ($row['tecnico']    === 't') ? 'on' : null,
+            'master'     => ($row['master']     === 't') ? 'on' : null,
+            'financeiro' => ($row['financeiro'] === 't') ? 'on' : null,
+            'gerente'    => ($row['gerente']    === 't') ? 'on' : null,
+            'modulos'    => $row['modulos']    ?? [],
         ], $this->posto);
     }
 }

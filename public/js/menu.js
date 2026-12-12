@@ -15,22 +15,38 @@ $(document).ready(function () {
         };
     }
 
-    $.ajax({
-        url: '../public/menu/menu.php',
-        method: 'GET',
-        dataType: 'json',
-        success: function (response) {
-            dashboardData = response;
-            preencherKPIs(response);
-            renderAllCharts(response);
-        },
-        error: function () {
-            console.error('Erro ao carregar dados do dashboard.');
-            if (window.Alerta) {
-                Alerta.error('Erro ao carregar os dados do painel.');
-            }
-        }
+    function getAnoSelecionado() {
+        return $('#filtro-ano').val() || new Date().getFullYear();
+    }
+
+    function carregarDashboard(ano) {
+        $('#titulo-os-timeline').text('Evolução Mensal de OS no ano de ' + ano);
+
+        AppAjax.get('../public/menu/ajax.php', 'estatisticas', { ano: ano })
+            .done(function (res) {
+                if (!res || !res.success || !res.data) {
+                    if (window.Alerta) {
+                        Alerta.error((res && res.message) || 'Erro ao carregar os dados do painel.');
+                    }
+                    return;
+                }
+                dashboardData = res.data;
+                preencherKPIs(dashboardData);
+                renderAllCharts(dashboardData);
+            })
+            .fail(function () {
+                console.error('Erro ao carregar dados do dashboard.');
+                if (window.Alerta) {
+                    Alerta.error('Erro ao carregar os dados do painel.');
+                }
+            });
+    }
+
+    $('#filtro-ano').on('change', function () {
+        carregarDashboard(getAnoSelecionado());
     });
+
+    carregarDashboard(getAnoSelecionado());
 
     const observer = new MutationObserver(function (mutations) {
         mutations.forEach(function (mutation) {
@@ -61,8 +77,12 @@ $(document).ready(function () {
     function preencherKPIs(d) {
         function animCount(el, target) {
             if (!el) return;
-            var start = 0;
             var val = Number(target) || 0;
+            if (val === 0) {
+                el.textContent = '0';
+                return;
+            }
+            var start = 0;
             var step = Math.ceil(val / 30) || 1;
             var timer = setInterval(function () {
                 start = Math.min(start + step, val);
@@ -92,7 +112,7 @@ $(document).ready(function () {
         destroyChart('os_timeline');
 
         var timeline = dados.os_timeline || [];
-        var labels = timeline.map(function (d) { return d.dia; });
+        var labels = timeline.map(function (d) { return d.mes || d.dia; });
         var valores = timeline.map(function (d) { return Number(d.total) || 0; });
         var theme = getChartTheme();
 
@@ -101,7 +121,7 @@ $(document).ready(function () {
             data: {
                 labels: labels,
                 datasets: [{
-                    label: 'OS Abertas',
+                    label: 'OS no Mês',
                     data: valores,
                     borderColor: '#3b82f6',
                     backgroundColor: 'rgba(59, 130, 246, 0.15)',
@@ -118,7 +138,9 @@ $(document).ready(function () {
                 maintainAspectRatio: false,
                 onClick: function (evt, elements) {
                     if (elements && elements.length > 0) {
-                        abrirModal('os_abertas');
+                        var idx = elements[0].index;
+                        var item = timeline[idx];
+                        abrirModal('os', item && item.mes_num ? item.mes_num : null);
                     }
                 },
                 plugins: {
@@ -421,6 +443,7 @@ $(document).ready(function () {
 
 function abrirModal(tipo, filtro) {
     filtro = filtro || null;
+    var ano = $('#filtro-ano').val() || new Date().getFullYear();
 
     $('#modalDashboardLabel').text('Carregando...');
     $('#modalCorpo').html(`
@@ -431,20 +454,17 @@ function abrirModal(tipo, filtro) {
     `);
     $('#modalDashboard').modal('show');
 
-    var params = { tipo: tipo };
+    var params = { tipo: tipo, ano: ano };
     if (filtro) params.filtro = filtro;
 
-    $.ajax({
-        url: '../public/menu/modal_dashboard.php',
-        method: 'GET',
-        data: params,
-        dataType: 'json',
-        success: function (res) {
-            if (res.erro) {
-                $('#modalCorpo').html('<div class="alert alert-danger m-3">' + res.erro + '</div>');
+    AppAjax.get('../public/menu/ajax.php', 'modalDashboard', params)
+        .done(function (response) {
+            if (!response || !response.success || !response.data) {
+                $('#modalCorpo').html('<div class="alert alert-danger m-3">' + ((response && response.message) || 'Erro ao buscar dados.') + '</div>');
                 return;
             }
 
+            var res = response.data;
             $('#modalDashboardLabel').text(res.titulo);
 
             var thead = '<thead><tr>';
@@ -463,15 +483,18 @@ function abrirModal(tipo, filtro) {
                         var val = row[campo] !== null && row[campo] !== undefined ? row[campo] : '—';
                         if (campo === 'status' || campo === 'situacao') {
                             var mapa = {
-                                'Aberta':    'warning',
-                                'Finalizada':'success',
-                                'Cancelada': 'danger',
-                                'Ativo':     'success',
-                                'Inativo':   'secondary',
-                                'Ativa':     'success',
-                                'Inativa':   'secondary',
-                                'Sim':       'info',
-                                'Não':       'light'
+                                'Em Aberto':      'info',
+                                'Aberta':         'info',
+                                'Em Atendimento': 'warning',
+                                'Consertada':     'primary',
+                                'Finalizada':     'success',
+                                'Cancelada':      'danger',
+                                'Ativo':          'success',
+                                'Inativo':        'secondary',
+                                'Ativa':          'success',
+                                'Inativa':        'secondary',
+                                'Sim':            'info',
+                                'Não':            'light'
                             };
                             var cor = mapa[val] || 'secondary';
                             val = '<span class="badge bg-' + cor + '">' + val + '</span>';
@@ -494,9 +517,8 @@ function abrirModal(tipo, filtro) {
                 '</div>'
             );
             new MiniDataTable('#modalTabela');
-        },
-        error: function () {
+        })
+        .fail(function () {
             $('#modalCorpo').html('<div class="alert alert-danger m-3">Erro ao buscar dados.</div>');
-        }
-    });
+        });
 }

@@ -1,44 +1,34 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Model;
-
-use App\Core\Db;
 
 class ListaBasica
 {
-    public static function adicionarPeca($produtoId, $pecaId, $posto)
+    private ?int $id;
+    private int  $produto;
+    private int  $peca;
+    private int  $posto;
+
+    public function __construct(array $dados, int $posto)
     {
-        $con = Db::getConnection();
-        $produtoId = (int) $produtoId;
-        $pecaId = (int) $pecaId;
-        $posto = (int) $posto;
-
-        $sql_valida = "SELECT peca FROM tbl_lista_basica WHERE posto = {$posto} AND produto = {$produtoId} AND peca = {$pecaId}";
-        $res_valida = pg_query($con, $sql_valida);
-
-        if (pg_num_rows($res_valida) > 0) {
-            return ['error' => true];
-        }
-
-        $sql = "
-            INSERT INTO tbl_lista_basica (produto, peca, posto)
-            VALUES ({$produtoId}, {$pecaId}, {$posto})
-            ON CONFLICT (produto, peca) DO NOTHING
-        ";
-
-        $res = pg_query($con, $sql);
-        return $res ? ['success' => true] : ['success' => false];
+        $this->id      = isset($dados['lista_basica']) ? (int) $dados['lista_basica'] : null;
+        $this->produto = (int) ($dados['produto'] ?? 0);
+        $this->peca    = (int) ($dados['peca']    ?? 0);
+        $this->posto   = $posto;
     }
 
-    public static function removerPeca($listaBasicaId)
-    {
-        $con = Db::getConnection();
-        $listaBasicaId = (int) $listaBasicaId;
-        $sql = "DELETE FROM tbl_lista_basica WHERE lista_basica = {$listaBasicaId}";
-        $res = pg_query($con, $sql);
+    public function getId(): ?int     { return $this->id; }
+    public function getProduto(): int { return $this->produto; }
+    public function getPeca(): int    { return $this->peca; }
+    public function getPosto(): int   { return $this->posto; }
 
-        return $res ? ['success' => true] : ['success' => false];
+    public function toArray(): array
+    {
+        return [
+            'lista_basica' => $this->id,
+            'produto'      => $this->produto,
+            'peca'         => $this->peca,
+            'posto'        => $this->posto,
+        ];
     }
 }

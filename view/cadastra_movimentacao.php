@@ -3,21 +3,15 @@
 require_once __DIR__ . '/../vendor/autoload.php';
 
 use App\Auth\Autenticador;
-use App\Service\PostoService;
+use App\Validator\EstoqueValidator;
 
 Autenticador::iniciar();
-$posto_service = new PostoService();
 
-$title = 'Movimentação de Estoque';
+$title     = 'Movimentação de Estoque';
 $pageTitle = 'CADASTRA MOVIMENTAÇÃO';
 
-$usa_modulo_estoque = $posto_service->usaModulo("estoque");
-
 ob_start();
-
-if ($usa_modulo_estoque == false) {
-  include 'modal_sem_permissao.php';
-} else { ?>
+?>
 
 <div class="row">
   <div class="col-lg-4 col-12">
@@ -55,12 +49,13 @@ if ($usa_modulo_estoque == false) {
 <div class="card shadow-sm mb-4">
   <div class="card-header">
     <i class="bi bi-box-seam"></i> Lançar Movimentação (Entrada/Saída)
+    <?= EstoqueValidator::cardHeaderObrigatorio() ?>
   </div>
   <div class="card-body">
-    <form id="movForm">
+    <form id="movForm" novalidate>
       <div class="row g-3">
         <div class="col-md-3">
-          <label class="form-label d-block">Tipo</label>
+          <label class="form-label d-block"><?= EstoqueValidator::labelObrigatorio('tipo') ?></label>
           <div class="form-check form-check-inline">
             <input class="form-check-input" type="radio" name="tipo" id="tipoE" value="E" checked>
             <label class="form-check-label" for="tipoE">Entrada</label>
@@ -72,7 +67,7 @@ if ($usa_modulo_estoque == false) {
         </div>
 
         <div class="col-md-3">
-          <label class="form-label d-block">Item</label>
+          <label class="form-label d-block">Item <span class="text-danger fw-bold">*</span></label>
           <div class="form-check form-check-inline">
             <input class="form-check-input" type="radio" name="tipo_item" id="tpProduto" value="produto" checked>
             <label class="form-check-label" for="tpProduto">Produto</label>
@@ -84,37 +79,39 @@ if ($usa_modulo_estoque == false) {
         </div>
 
         <div class="col-md-6" id="boxProduto">
-          <label for="busca_produto" class="form-label">Produto</label>
+          <label for="busca_produto" class="form-label">Produto <span class="text-danger fw-bold">*</span></label>
           <input type="text" class="form-control" id="busca_produto" placeholder="Digite código ou descrição (mín. 3 letras)">
           <input type="hidden" id="produto" name="produto">
           <div class="form-text">Exibe: Descrição (Código)</div>
         </div>
 
         <div class="col-md-6 d-none" id="boxPeca">
-          <label for="busca_peca" class="form-label">Peça</label>
+          <label for="busca_peca" class="form-label">Peça <span class="text-danger fw-bold">*</span></label>
           <input type="text" class="form-control" id="busca_peca" placeholder="Digite código ou descrição (mín. 3 letras)">
           <input type="hidden" id="peca" name="peca">
           <div class="form-text">Exibe: Descrição (Código)</div>
         </div>
 
         <div class="col-md-3">
-          <label for="qtde" class="form-label">Quantidade</label>
-          <input type="number" min="1" class="form-control" id="qtde" name="qtde" required>
+          <label for="qtde" class="form-label"><?= EstoqueValidator::labelObrigatorio('qtde') ?></label>
+          <input type="number" min="1" class="form-control" id="qtde" name="qtde" <?= EstoqueValidator::attrObrigatorio('qtde') ?>>
         </div>
 
         <div class="col-md-3">
-          <label for="os" class="form-label">OS (opcional)</label>
-          <input type="number" class="form-control" id="os" name="os" placeholder="nº da OS">
+          <label for="os" class="form-label"><?= EstoqueValidator::labelObrigatorio('os', 'OS (opcional)') ?></label>
+          <input type="number" class="form-control" id="os" name="os" placeholder="nº da OS" <?= EstoqueValidator::attrObrigatorio('os') ?>>
         </div>
 
         <div class="col-md-6">
-          <label for="motivo" class="form-label">Motivo (opcional)</label>
-          <input type="text" class="form-control" id="motivo" name="motivo" maxlength="200">
+          <label for="motivo" class="form-label"><?= EstoqueValidator::labelObrigatorio('motivo', 'Motivo (opcional)') ?></label>
+          <input type="text" class="form-control" id="motivo" name="motivo" maxlength="200" <?= EstoqueValidator::attrObrigatorio('motivo') ?>>
         </div>
       </div>
 
       <div class="mt-3">
-        <button type="submit" class="btn btn-success btn-sm"> Gravar</button>
+        <button type="submit" class="btn btn-success btn-sm">
+          <i class="bi bi-floppy me-1"></i>Gravar
+        </button>
       </div>
     </form>
   </div>
@@ -144,7 +141,7 @@ if ($usa_modulo_estoque == false) {
   </div>
 </div>
 
-<?php }
+<?php
 $content = ob_get_clean();
 include 'layout.php';
 ?>

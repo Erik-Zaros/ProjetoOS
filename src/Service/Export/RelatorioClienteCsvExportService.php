@@ -3,6 +3,7 @@
 namespace App\Service\Export;
 
 use App\Core\Db;
+use App\Sanitizer\Sanitizer;
 
 class RelatorioClienteCsvExportService
 {
@@ -13,11 +14,11 @@ class RelatorioClienteCsvExportService
 
     public function linhas(array $filtros, int $posto): iterable
     {
-        $dataInicio = $this->normalizarData(trim($filtros['dataInicio'] ?? ''));
-        $dataFim    = $this->normalizarData(trim($filtros['dataFim'] ?? ''));
-        $cpf        = trim($filtros['cpf'] ?? '');
-        $nome       = trim($filtros['nome'] ?? '');
-        $somenteComOs = ($filtros['cliente_os'] ?? '') === 'on';
+        $dataInicio   = Sanitizer::date($filtros['dataInicio'] ?? '');
+        $dataFim      = Sanitizer::date($filtros['dataFim'] ?? '');
+        $cpf          = trim((string) ($filtros['cpf'] ?? ''));
+        $nome         = trim((string) ($filtros['nome'] ?? ''));
+        $somenteComOs = in_array($filtros['cliente_os'] ?? '', ['on', '1', 'true', true], true);
 
         if ($dataInicio === null || $dataFim === null) {
             throw new \InvalidArgumentException('Período inválido.');
@@ -56,9 +57,9 @@ class RelatorioClienteCsvExportService
 
         $sql .= " ORDER BY c.nome";
 
-        $res = pg_query_params(Db::getConnection(), $sql, $params);
+        $res = Db::execute($sql, $params);
         if ($res === false) {
-            throw new \RuntimeException('Erro ao consultar clientes: ' . pg_last_error(Db::getConnection()));
+            throw new \RuntimeException('Erro ao consultar clientes.');
         }
 
         return $this->iterar($res);
@@ -73,17 +74,5 @@ class RelatorioClienteCsvExportService
                 $row['data_cadastro'], $row['oss'],
             ];
         }
-    }
-
-    // Aceita "2026-08-01" e "01/08/2026" e devolve sempre "Y-m-d" (ou null)
-    private function normalizarData(string $d): ?string
-    {
-        foreach (['Y-m-d', 'd/m/Y'] as $formato) {
-            $dt = \DateTime::createFromFormat($formato, $d);
-            if ($dt && $dt->format($formato) === $d) {
-                return $dt->format('Y-m-d');
-            }
-        }
-        return null;
     }
 }

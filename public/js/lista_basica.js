@@ -3,116 +3,140 @@ $(document).ready(function () {
     window.retorna_produto = function (p) {
         if (!p) return;
         const produtoId = p.produto || p.id;
-        const codigo = p.codigo || '';
+        const codigo    = p.codigo || '';
         const descricao = p.descricao || '';
-        const rotulo = (codigo ? codigo + ' - ' : '') + descricao;
+        const rotulo    = (codigo ? codigo + ' - ' : '') + descricao;
 
         $('#produtoSelecionado').val(produtoId);
-        $('#buscarProduto').val(rotulo);
-        $('#areaPecas').fadeIn();
+        $('#produto_codigo').val(codigo);
+        $('#produto_descricao').val(descricao);
 
+        $('#areaPecas').fadeIn();
         $('#nomeProduto').text(rotulo);
         $('#produtoTitulo').fadeIn();
 
         $('#btnExcelContainer').fadeIn();
-        $('#btnExcel').attr('href', `../public/lista_basica/relatorio.php?produto=${produtoId}`);
+        $('#btnExcel').attr('href', `../public/lista_basica/ajax.php?action=relatorio&produto=${produtoId}`);
 
         carregarPecas(produtoId);
-        Alerta.info(rotulo, 'Produto Selecionado');
     };
 
-    $('#btnLupaProduto').on('click', function () {
-        if (!window.Lupa) {
-            console.error('Módulo Lupa não encontrado.');
-            return;
-        }
+    window.retorna_peca = function (p) {
+        if (!p) return;
+        $('#pecaSelecionada').val(p.peca || p.id || '');
+        $('#peca_codigo').val(p.codigo || '');
+        $('#peca_descricao').val(p.descricao || '');
+    };
 
-        Lupa.abrir({
-            url: '../public/lista_basica/buscar_produtos.php',
+    $('#produto_codigo, #produto_descricao').on('input', function () {
+        $('#produtoSelecionado').val('');
+    });
+
+    $('#peca_codigo, #peca_descricao').on('input', function () {
+        $('#pecaSelecionada').val('');
+    });
+
+    $(document).on('click', '.btn-lupa-produto', function () {
+        const tipo  = $(this).data('tipo') === 'codigo' ? 'codigo' : 'descricao';
+        const termo = tipo === 'codigo' ? $('#produto_codigo').val().trim() : $('#produto_descricao').val().trim();
+
+        LupaProduto.abrir({
+            url: '../public/lista_basica/ajax.php',
+            action: 'buscarProdutos',
             titulo: 'Selecionar Produto',
-            placeholder: 'Digite código ou descrição para buscar...',
-            colunas: [
-                { titulo: 'Código', campo: 'codigo', largura: '150px', classe: 'fw-bold' },
-                { titulo: 'Descrição', campo: 'descricao' },
-                { titulo: 'Status', campo: 'ativo', largura: '110px', tipo: 'ativo', classe: 'text-center' },
-                { titulo: 'Ação', largura: '120px', tipo: 'acao', classe: 'text-center' }
-            ],
+            tipo: tipo,
+            termo: termo,
             callback: window.retorna_produto
+        });
+    });
+
+    $(document).on('click', '.btn-lupa-peca', function () {
+        const tipo  = $(this).data('tipo') === 'codigo' ? 'codigo' : 'descricao';
+        const termo = tipo === 'codigo' ? $('#peca_codigo').val().trim() : $('#peca_descricao').val().trim();
+
+        LupaPeca.abrir({
+            url: '../public/lista_basica/ajax.php',
+            action: 'buscarPecas',
+            titulo: 'Selecionar Peça',
+            tipo: tipo,
+            termo: termo,
+            callback: window.retorna_peca
         });
     });
 
     function carregarPecas(produtoId) {
         MiniDataTable.destroy('#tabelaPecas');
-        $.get('../public/lista_basica/buscar_pecas_produto.php', { produto: produtoId }, function (data) {
-            let html = '';
-            if (Array.isArray(data) && data.length > 0) {
-                data.forEach(p => {
-                    let ativo = p.ativo == 't' || p.ativo === true
+        AppAjax.get('../public/lista_basica/ajax.php', 'buscarPecasPorProduto', { produto: produtoId })
+            .done(function (res) {
+                const data = Array.isArray(res && res.data) ? res.data : [];
+                let html = '';
+
+                data.forEach(function (p) {
+                    const ativo = p.ativo == 't' || p.ativo === true
                         ? '<i class="bi bi-check-circle-fill text-success"></i>'
                         : '<i class="bi bi-x-circle-fill text-danger"></i>';
 
+                    const acoesHtml = ActionDropdown.render([
+                        {
+                            label: 'Excluir',
+                            icon: 'bi bi-trash3-fill text-danger',
+                            className: 'removerPeca',
+                            data: { id: p.lista_basica }
+                        }
+                    ]);
+
                     html += `
                         <tr>
-                            <td class='text-center'>${p.codigo}</td>
-                            <td class='text-center'>${p.descricao}</td>
-                            <td class='text-center'>${ativo}</td>
-                            <td class="coluna-acoes text-center">
-                                <div class="btn-group">
-                                    <button type="button" class="btn btn-outline-warning btn-sm btn-acoes dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="Ações">
-                                        <i class="bi bi-list"></i>
-                                    </button>
-                                    <ul class="dropdown-menu dropdown-menu-end">
-                                        <li>
-                                            <a href="javascript:void(0)" class="dropdown-item removerPeca" data-id="${p.lista_basica}">
-                                                <i class="bi bi-trash3-fill text-danger me-1"></i> Excluir
-                                            </a>
-                                        </li>
-                                    </ul>
-                                </div>
-                            </td>
-                        </tr>`;
+                            <td class="text-center">${p.codigo}</td>
+                            <td class="text-center">${p.descricao}</td>
+                            <td class="text-center">${ativo}</td>
+                            <td class="coluna-acoes text-center">${acoesHtml}</td>
+                        </tr>
+                    `;
                 });
-            }
-            $('#tabelaPecas tbody').html(html);
-            new MiniDataTable('#tabelaPecas');
-        }, 'json');
+
+                $('#tabelaPecas tbody').html(html);
+                new MiniDataTable('#tabelaPecas');
+            })
+            .fail(function () {
+                Alerta.error('Erro ao carregar peças vinculadas.');
+            });
     }
 
-    $('#buscarPeca').on('input', function () {
-        const termo = $(this).val();
-        if (termo.length < 2) return;
-
-        $.get('../public/lista_basica/buscar_pecas.php', { termo: termo }, function (data) {
-            let html = '';
-            data.forEach(p => {
-                html += `<li class="list-group-item list-peca" data-id="${p.peca}">
-                            <strong>${p.codigo}</strong> - ${p.descricao}
-                         </li>`;
-            });
-            $('#listaPecas').html(html).show();
-        }, 'json');
-    });
-
-    $(document).on('click', '.list-peca', function () {
+    $('#btnVincularPeca').on('click', function () {
         const produto = $('#produtoSelecionado').val();
-        const peca = $(this).data('id');
+        const peca    = $('#pecaSelecionada').val();
 
-        $.post('../public/lista_basica/adicionar_peca.php', { produto: produto, peca: peca }, function (resp) {
-            if (resp.success) {
-                Alerta.success('A peça foi amarrada com sucesso ao produto.', 'Peça adicionada!');
-                carregarPecas(produto);
-                $('#buscarPeca').val('');
-                $('#listaPecas').hide();
-            } else if (resp.error) {
-                Alerta.warning('Esta peça já está amarrada ao produto.', 'Já existe!');
-            } else {
-                Alerta.warning('Falha ao processar solicitação.', 'Atenção');
-            }
-        }, 'json');
+        if (!produto) {
+            Alerta.warning('Selecione um produto primeiro.', 'Atenção');
+            return;
+        }
+        if (!peca) {
+            Alerta.warning('Selecione uma peça usando a lupa.', 'Atenção');
+            return;
+        }
+
+        AppAjax.post('../public/lista_basica/ajax.php', 'adicionarPeca', { produto: produto, peca: peca })
+            .done(function (res) {
+                if (res && res.success) {
+                    Alerta.success(res.message || 'Peça adicionada com sucesso!');
+                    $('#pecaSelecionada').val('');
+                    $('#peca_codigo').val('');
+                    $('#peca_descricao').val('');
+                    carregarPecas(produto);
+                } else if (res && res.status === 'alert') {
+                    Alerta.warning(res.message || 'Esta peça já está amarrada ao produto.', 'Já existe!');
+                } else {
+                    Alerta.error((res && res.message) || 'Falha ao processar solicitação.');
+                }
+            })
+            .fail(function () {
+                Alerta.error('Erro ao comunicar com o servidor.');
+            });
     });
 
     $(document).on('click', '.removerPeca', function () {
-        const id = $(this).data('id');
+        const id      = $(this).data('id');
         const produto = $('#produtoSelecionado').val();
 
         Alerta.confirm({
@@ -120,17 +144,21 @@ $(document).ready(function () {
             text: 'Essa amarração será excluída permanentemente.',
             confirmButtonText: 'Sim, remover',
             cancelButtonText: 'Cancelar'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                $.post('../public/lista_basica/remover_peca.php', { id: id }, function (resp) {
-                    if (resp.success) {
-                        Alerta.success('A amarração foi removida com sucesso.', 'Removida!');
+        }).then(function (result) {
+            if (!result.isConfirmed) return;
+
+            AppAjax.post('../public/lista_basica/ajax.php', 'removerPeca', { id: id })
+                .done(function (res) {
+                    if (res && res.success) {
+                        Alerta.success(res.message || 'Amarração removida com sucesso!');
                         carregarPecas(produto);
                     } else {
-                        Alerta.error('Não foi possível remover a peça.');
+                        Alerta.error((res && res.message) || 'Não foi possível remover a peça.');
                     }
-                }, 'json');
-            }
+                })
+                .fail(function () {
+                    Alerta.error('Erro ao comunicar com o servidor.');
+                });
         });
     });
 });

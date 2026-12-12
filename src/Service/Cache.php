@@ -11,13 +11,14 @@ class Cache
 
     public function __construct($dir, $file)
     {
-        $this->cacheDir = $this->baseCacheDir . '/' . $dir;
+        $dirLimpo       = trim((string) $dir, '/');
+        $this->cacheDir = $dirLimpo !== '' ? $this->baseCacheDir . '/' . $dirLimpo : $this->baseCacheDir;
 
         if (!is_dir($this->cacheDir)) {
-            mkdir($this->cacheDir, 0775, true);
+            @mkdir($this->cacheDir, 0777, true);
         }
 
-        if (!is_writable($this->cacheDir)) {
+        if (!is_dir($this->cacheDir) || !is_writable($this->cacheDir)) {
             $this->useCache = false;
         }
 
@@ -35,17 +36,17 @@ class Cache
             return false;
         }
 
-        return file_put_contents($this->cacheFile, $content);
+        return file_put_contents($this->cacheFile, $content) !== false;
     }
 
     public function getFromCache()
     {
-        if (false === $this->useCache) {
+        if ($this->useCache === false) {
             return '';
         }
 
         if ($this->cacheFileExists()) {
-            return file_get_contents($this->cacheFile);
+            return (string) file_get_contents($this->cacheFile);
         }
 
         return '';
@@ -54,13 +55,14 @@ class Cache
     public function cleanCache()
     {
         if (file_exists($this->cacheFile)) {
-            unlink($this->cacheFile);
+            @unlink($this->cacheFile);
         }
 
         return true;
     }
 
-    public function getCacheFile() {
+    public function getCacheFile()
+    {
         return $this->cacheFile;
     }
 }

@@ -2,16 +2,18 @@
 
 require_once __DIR__ . '/../vendor/autoload.php';
 
-use App\Core\Db;
 use App\Auth\Autenticador;
-use App\Service\FuncoesService;
+use App\Auth\ControleAcesso;
 use App\Controller\PostoController;
-use App\Service\Cache;
+use App\Service\FuncoesService;
 
 Autenticador::iniciar();
 
-$usuario = Autenticador::getUsuario();
-$posto   = Autenticador::getPosto();
+$usuario = (int) Autenticador::getUsuario();
+$posto   = (int) Autenticador::getPosto();
+
+$permissoes = Autenticador::getPermissoes();
+extract($permissoes);
 
 $layoutContext = FuncoesService::buscaInfoUsuario($usuario);
 $usuarioNome   = $layoutContext['usuarioNome'] ?? '';
@@ -19,54 +21,49 @@ $usuarioLogin  = $layoutContext['usuarioLogin'] ?? '';
 $usuarioTipo   = $layoutContext['usuarioTipo'] ?? '';
 $postoNome     = PostoController::buscarNome($posto);
 
-$temaAtual = 'light';
-try {
-    $temaCache = new Cache('usuario', (string) $usuario);
-    $raw       = $temaCache->getFromCache();
-    if ($raw !== '') {
-        $temaData  = json_decode($raw, true);
-        $temaAtual = ($temaData['tema'] ?? 'light') === 'dark' ? 'dark' : 'light';
-    }
-} catch (\Throwable $e) {
-}
-
-require_once __DIR__ . '/../config/menus/rotas.php';
-if (file_exists(__DIR__ . "/../config/menus/posto/{$posto}/rotas.php")) {
-    include __DIR__ . "/../config/menus/posto/{$posto}/rotas.php";
-}
-
-require_once __DIR__ . '/../config/assets/imports.php';
-if (file_exists(__DIR__ . "/../config/assets/posto/{$posto}/imports.php")) {
-    include __DIR__ . "/../config/assets/posto/{$posto}/imports.php";
-}
-
-$current_page = basename($_SERVER['PHP_SELF'], '.php');
+$current_page           = basename($_SERVER['PHP_SELF'], '.php');
+$rotasSidebar           = ControleAcesso::montarSidebar($posto, $usuario);
+$globalAssets           = ControleAcesso::obterGlobalAssets();
+$telaAssets             = ControleAcesso::obterAssetsTela($current_page);
+$primeiraTelaDisponivel = ControleAcesso::obterPrimeiraTelaDisponivel($posto, $usuario);
+$temAcessoTela          = ControleAcesso::podeAcessarTela($posto, $usuario, $current_page);
 ?>
 <!DOCTYPE html>
-<html lang="pt-BR" data-bs-theme="<?= $temaAtual ?>">
+<html lang="pt-BR" data-bs-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><?= $title ?? 'ProjetoOS' ?></title>
+  <script>
+    (function () {
+      var t = localStorage.getItem('projetoos_tema');
+      if (t === 'dark' || t === 'light') {
+        document.documentElement.setAttribute('data-bs-theme', t);
+      }
+    })();
+  </script>
 
   <link rel="icon" type="image/x-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='45' fill='%232e2e48'/%3E%3Ctext x='50' y='60' text-anchor='middle' fill='white' font-size='40' font-weight='bold'%3EOS%3C/text%3E%3C/svg%3E">
 
-  <?php foreach ($imports["global"]["css"] as $css): ?>
+  <?php foreach ($globalAssets['css'] as $css): ?>
     <link rel="stylesheet" href="<?= $css ?>">
   <?php endforeach; ?>
 
-  <?php
-  foreach ($imports as $key => $import) {
-      if ($current_page === $key && isset($import["css"])) {
-          foreach ($import["css"] as $css) {
-              echo '    <link rel="stylesheet" href="' . $css . '">' . PHP_EOL;
-          }
-      }
-  }
-  ?>
+  <?php foreach ($telaAssets['css'] as $css): ?>
+    <link rel="stylesheet" href="<?= $css ?>">
+  <?php endforeach; ?>
 </head>
 
 <body class="layout-fixed fixed-header sidebar-expand-lg bg-body-tertiary">
+<div id="appGlobalLoader" class="app-global-loader" role="status" aria-live="polite" aria-label="Carregando">
+  <div class="app-loader-card">
+    <div class="app-loader-ring">
+      <div class="spinner-border text-warning" role="status"></div>
+    </div>
+    <div class="app-loader-text">Carregando...</div>
+  </div>
+</div>
+
 <div class="app-wrapper">
 
   <nav class="app-header navbar navbar-expand bg-body shadow-sm">
@@ -95,7 +92,7 @@ $current_page = basename($_SERVER['PHP_SELF'], '.php');
 
         <li class="nav-item">
           <a class="nav-link d-inline-flex align-items-center justify-content-center" href="#" id="btnTemaToggle" role="button" aria-label="Alternar Modo Escuro/Claro" title="Alternar Modo Escuro/Claro">
-            <i id="navTemaIcon" class="bi bi-<?= $temaAtual === 'dark' ? 'sun-fill text-warning' : 'moon-stars-fill' ?>"></i>
+            <i id="navTemaIcon" class="bi bi-moon-stars-fill"></i>
           </a>
         </li>
 
@@ -115,10 +112,10 @@ $current_page = basename($_SERVER['PHP_SELF'], '.php');
     </div>
   </nav>
 
-  <aside class="app-sidebar bg-body-secondary shadow" data-bs-theme="dark">
+  <aside class="app-sidebar shadow">
     <div class="sidebar-brand">
-      <a href="menu" class="brand-link text-decoration-none">
-        <span class="brand-text fw-bold fs-4 text-white">ProjetoOS</span>
+      <a href="<?= htmlspecialchars($primeiraTelaDisponivel ?? '../logout.php', ENT_QUOTES, 'UTF-8') ?>" class="brand-link text-decoration-none">
+        <span class="brand-text fw-bold fs-4">ProjetoOS</span>
       </a>
     </div>
 
@@ -145,16 +142,16 @@ $current_page = basename($_SERVER['PHP_SELF'], '.php');
           data-accordion="false"
           id="menuSidebar"
         >
-          <?php foreach ($rotas as $chave => $menu) { ?>
-            <?php if (!isset($menu['submenus'])) { ?>
+          <?php foreach ($rotasSidebar as $menu): ?>
+            <?php if (!isset($menu['submenus'])): ?>
               <li class="nav-item">
-                <a href="<?= $menu['link'] ?>" class="nav-link <?= ($current_page == $menu['link']) ? 'active' : '' ?>">
+                <a href="<?= $menu['link'] ?>" class="nav-link <?= ($current_page === $menu['link']) ? 'active' : '' ?>">
                   <i class="nav-icon <?= $menu['icone'] ?>"></i>
                   <p><?= $menu['titulo'] ?></p>
                 </a>
               </li>
-            <?php } else { ?>
-              <?php $isOpen = in_array($current_page, array_column($menu['submenus'], 'link')); ?>
+            <?php else: ?>
+              <?php $isOpen = in_array($current_page, array_column($menu['submenus'], 'link'), true); ?>
               <li class="nav-item <?= $isOpen ? 'menu-open' : '' ?>">
                 <a href="#" class="nav-link <?= $isOpen ? 'active' : '' ?>">
                   <i class="nav-icon <?= $menu['icone'] ?>"></i>
@@ -164,60 +161,56 @@ $current_page = basename($_SERVER['PHP_SELF'], '.php');
                   </p>
                 </a>
                 <ul class="nav nav-treeview">
-                  <?php foreach ($menu['submenus'] as $submenu) { ?>
+                  <?php foreach ($menu['submenus'] as $submenu): ?>
                     <li class="nav-item">
-                      <a href="<?= $submenu['link'] ?>" class="nav-link <?= ($current_page == $submenu['link']) ? 'active' : '' ?>">
-                        <i class="nav-icon bi bi-circle fs-8 me-2"></i>
+                      <a href="<?= $submenu['link'] ?>" class="nav-link <?= ($current_page === $submenu['link']) ? 'active' : '' ?>">
                         <p><?= $submenu['titulo'] ?></p>
                       </a>
                     </li>
-                  <?php } ?>
+                  <?php endforeach; ?>
                 </ul>
               </li>
-            <?php } ?>
-          <?php } ?>
+            <?php endif; ?>
+          <?php endforeach; ?>
         </ul>
       </nav>
     </div>
   </aside>
 
   <main class="app-main">
-    <?php if (!empty($pageTitle) && 1==2) { ?>
-      <div class="app-content-header pt-3 px-3 pb-0">
-        <div class="container-fluid">
-          <div class="row align-items-center">
-            <div class="col-12">
-              <h4 class="mb-0 fw-bold text-body"><?= htmlspecialchars((string) $pageTitle) ?></h4>
-            </div>
-          </div>
-        </div>
-      </div>
-    <?php } ?>
     <div class="app-content py-3 px-3">
       <div class="container-fluid">
-        <?= $content ?? '' ?>
+        <?php if ($temAcessoTela): ?>
+          <?= $content ?? '' ?>
+        <?php else: ?>
+          <?php include __DIR__ . '/modal_sem_permissao.php'; ?>
+        <?php endif; ?>
       </div>
     </div>
   </main>
 
 </div>
 
+<script>
+  window.APP_PERMISSOES = <?= json_encode($permissoes, JSON_UNESCAPED_UNICODE) ?>;
+  window.APP_USUARIO_ID = <?= (int) $usuario ?>;
+</script>
+
 <?php include __DIR__ . '/modal_perfil.php'; ?>
 <?php include __DIR__ . '/modal_log.php'; ?>
 
-<?php foreach ($imports["global"]["js"] as $js): ?>
+<?php foreach ($globalAssets['js'] as $js): ?>
+  <?php if ($js === '../public/js/carregando.js') continue; ?>
   <script src="<?= $js ?>"></script>
 <?php endforeach; ?>
 
-<?php
-foreach ($imports as $key => $import) {
-    if ($current_page === $key && isset($import["js"])) {
-        foreach ($import["js"] as $js) {
-            echo '<script src="' . $js . '"></script>' . PHP_EOL;
-        }
-    }
-}
-?>
+<?php if ($temAcessoTela): ?>
+  <?php foreach ($telaAssets['js'] as $js): ?>
+    <script src="<?= $js ?>"></script>
+  <?php endforeach; ?>
+<?php endif; ?>
+
+<script src="../public/js/carregando.js"></script>
 
 </body>
 </html>

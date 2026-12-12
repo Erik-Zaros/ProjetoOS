@@ -13,17 +13,13 @@ class ClienteCsvExportService
 
     public function temRegistros(int $posto): bool
     {
-        $res = pg_query_params(
-            Db::getConnection(),
-            'SELECT 1 FROM tbl_cliente WHERE posto = $1 LIMIT 1',
-            [$posto]
-        );
+        $res = Db::execute('SELECT 1 FROM tbl_cliente WHERE posto = $1 LIMIT 1', [$posto]);
         return $res !== false && pg_num_rows($res) > 0;
     }
 
     public function linhas(int $posto): iterable
     {
-        $res = pg_query_params(Db::getConnection(), "
+        $res = Db::execute("
             SELECT nome, cpf, cep, endereco, bairro, numero, cidade, estado,
                    to_char(data_input, 'DD/MM/YYYY') AS data_cadastro
             FROM tbl_cliente

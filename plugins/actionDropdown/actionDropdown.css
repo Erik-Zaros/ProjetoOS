@@ -1,0 +1,92 @@
+.action-dropdown-wrap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.btn-action-dropdown {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.4rem 0.78rem !important;
+    min-height: 36px !important;
+    min-width: 44px;
+    border-radius: 0 !important;
+    border: 1px solid #d97706;
+    color: #b45309;
+    background-color: rgba(245, 158, 11, 0.12);
+    font-weight: 600;
+    transition: all 0.16s ease;
+    line-height: 1.2;
+}
+
+.btn-action-dropdown:hover,
+.btn-action-dropdown:focus,
+.btn-action-dropdown[aria-expanded="true"] {
+    background-color: #f59e0b;
+    border-color: #d97706;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(217, 119, 6, 0.32);
+}
+
+.btn-action-dropdown::after {
+    margin-left: 0.25rem;
+    font-size: 0.72rem;
+}
+
+[data-bs-theme="dark"] .btn-action-dropdown {
+    color: #fbbf24;
+    border-color: rgba(251, 191, 36, 0.55);
+    background-color: rgba(251, 191, 36, 0.12);
+}
+
+[data-bs-theme="dark"] .btn-action-dropdown:hover,
+[data-bs-theme="dark"] .btn-action-dropdown:focus,
+[data-bs-theme="dark"] .btn-action-dropdown[aria-expanded="true"] {
+    background-color: #f59e0b;
+    border-color: #f59e0b;
+    color: #111827;
+}
+
+.action-dropdown-menu {
+    min-width: 13.5rem;
+    border-radius: 0 !important;
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.2);
+    padding: 0.4rem;
+    z-index: 1085;
+}
+
+[data-bs-theme="dark"] .action-dropdown-menu {
+    background-color: #1e222d;
+    border-color: #3b4259;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65);
+}
+
+.action-dropdown-menu .dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.55rem 0.85rem;
+    border-radius: 0 !important;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.action-dropdown-menu .dropdown-item:hover,
+.action-dropdown-menu .dropdown-item:focus {
+    background-color: rgba(245, 158, 11, 0.14);
+}
+
+[data-bs-theme="dark"] .action-dropdown-menu .dropdown-item:hover,
+[data-bs-theme="dark"] .action-dropdown-menu .dropdown-item:focus {
+    background-color: rgba(251, 191, 36, 0.16);
+}
+
+.action-dropdown-menu .dropdown-item i {
+    font-size: 1rem;
+    width: 1.15rem;
+    text-align: center;
+}
