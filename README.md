@@ -273,9 +273,9 @@ ProjetoOS/
 - **Arquivos**: `index.php`, `login.php`
 - **Descrição**: Landing page institucional e autenticação por posto com redirecionamento automático para a primeira tela permitida ao perfil (ou bloqueio elegante caso o usuário não possua telas liberadas), além de registro de IP, provedor e ping em `tbl_ip_acesso`.
 
-> 📸 **[Espaço para Print / Screenshot da Landing Page e Login]**  
-> _Cole o link do print abaixo:_
-<!-- <img width="1920" alt="Landing Page e Login" src="COLE_O_LINK_AQUI" /> -->
+<img width="1829" height="966" alt="image" src="https://github.com/user-attachments/assets/6c573f36-99ec-4fd6-9381-6ab86fb73a11" />
+
+<img width="1830" height="964" alt="image" src="https://github.com/user-attachments/assets/7c710e87-55d5-4961-b6a3-85dd5ad013ec" />
 
 ---
 
@@ -283,9 +283,7 @@ ProjetoOS/
 - **Arquivo**: `view/menu.php`
 - **Descrição**: Painel com indicadores gerenciais, gráficos Chart.js de evolução e resumo operacional do posto.
 
-> 📸 **[Espaço para Print / Screenshot do Dashboard Geral]**  
-> _Cole o link do print abaixo:_
-<!-- <img width="1920" alt="Dashboard Geral" src="COLE_O_LINK_AQUI" /> -->
+<img width="1834" height="970" alt="image" src="https://github.com/user-attachments/assets/5cd280cb-8c4e-4f30-89e1-7bc108347166" />
 
 ---
 
@@ -293,9 +291,7 @@ ProjetoOS/
 - **Arquivo**: `view/usuario.php`
 - **Descrição**: Cadastro exclusivo do perfil Master para criação e edição de usuários com atribuição dos perfis exclusivos (**Master**, **Gerente**, **Financeiro**, **Técnico**) e histórico em Log Auditor.
 
-> 📸 **[Espaço para Print / Screenshot da Gestão de Usuários]**  
-> _Cole o link do print abaixo:_
-<!-- <img width="1920" alt="Gestão de Usuários" src="COLE_O_LINK_AQUI" /> -->
+<img width="1832" height="968" alt="image" src="https://github.com/user-attachments/assets/715201f3-2172-4467-bb7d-ee8a727ab9a5" />
 
 ---
 
@@ -303,9 +299,11 @@ ProjetoOS/
 - **Arquivos**: `view/cliente.php`, `view/produto.php`, `view/peca.php`, `view/lista_basica.php`
 - **Descrição**: Manutenção de clientes (com busca automática de CEP), produtos, peças e vínculo de Lista Básica (BOM) utilizando as lupas padronizadas por código ou descrição.
 
-> 📸 **[Espaço para Print / Screenshot dos Cadastros Básicos]**  
-> _Cole o link do print abaixo:_
-<!-- <img width="1920" alt="Cadastros Básicos" src="COLE_O_LINK_AQUI" /> -->
+- **Cliente**
+<img width="1832" height="969" alt="image" src="https://github.com/user-attachments/assets/a1ab7b89-6be5-4ba6-a52f-d8e46e72366e" />
+
+- **Produto**
+<img width="1836" height="969" alt="image" src="https://github.com/user-attachments/assets/b1822295-d726-447a-8ace-f3f55445c43b" />
 
 ---
 
